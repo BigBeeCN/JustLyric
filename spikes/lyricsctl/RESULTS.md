@@ -85,7 +85,7 @@ python3 tools/offsets.py logs/playlist_raw    # 各源与 QQ 的行起点差（�
 | 5 | Shape of You | 逐字 | 行级 | 无结果 | 行级 | QQ/网易 | — |
 | 6 | Patient Zero (Taylor Swift) | 逐字 | 行级 | 无结果 | 行级 | QQ/网易 | **LRCLIB 是 235s 的另一版本**（差 5.1s 且不稳） |
 | 7 | Self Aware (Temper City) | 逐字² | 行级 | 无结果 | 行级 | QQ/网易 | — |
-| 8 | nuts Lil Peep | 逐字 | 逐字 | 无结果 | 行级 | QQ/网易 | **QQ 配到 lil skil 版（歌词不同）**，同名同艺人同时长 |
+| 8 | nuts Lil Peep | 逐字 | 逐字 | 无结果 | 行级 | QQ/网易 | **QQ 配到 lil skil 版（歌词不同，已确认错配；目标为 rainy bear 版）**，同名同艺人同时长 |
 | 9 | 群青 YOASOBI | 逐字 | 行级 | 逐字 | 行级 | 三源都有 | — |
 | 10 | IF YOU BIGBANG | 逐字 | 行级 | 无结果 | 行级 | QQ/网易 | **LRCLIB 是日文版** |
 | 11 | exile | 逐字 | 行级 | 无结果 | 行级 | QQ/网易 | — |
