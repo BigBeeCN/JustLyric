@@ -12,10 +12,15 @@ macOS 原生逐字歌词应用（对标 Lyricify 4 的歌词体验）。**私有
 
 ## 2. 构建与测试
 
-> P0 阶段尚无正式工程；`spikes/` 下各子目录有自己的 README 说明运行方式（Spike 代码可丢弃）：
-> `spikes/mediaremote`（需先 `brew install cmake`、clone+构建 vendor，见其 README）、
-> `spikes/lyricsctl`（`swift run lyricsctl probe --title T --artist A`）、`spikes/karaoke`（`swift run karaoke --scene single|stress`）。
-> P1 起补充：`swift test`（核心包）、`xcodegen generate && xcodebuild ...`（App）、`lyricsctl` 用法。
+```
+scripts/bootstrap-adapter.sh                 # 首次：拉取并构建 mediaremote-adapter v0.8.0（需 cmake）
+swift build && swift test                    # 核心包；LIVE_TESTS=1 swift test 跑联网用例
+xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -configuration Debug build
+.build/debug/jlctl now [--seconds N]         # 无界面：融合后的播放器/时钟，每 250ms 一行
+.build/debug/jlctl lyrics --title T --artist A [--album X] [--duration-ms N]   # 候选打分 + 取词
+```
+- 要求零警告（上游 adapter 自身的警告除外）。证据（日志/截图）放 `build/`（不入库）；截图只截本 App 窗口。
+- `spikes/` 是 P0 一次性代码，只作参考。
 
 ## 3. 架构与边界（P1 起生效）
 
@@ -66,3 +71,9 @@ macOS 原生逐字歌词应用（对标 Lyricify 4 的歌词体验）。**私有
 - QQ QRC 用的是**非标准 DES 变体**（含 `0xfffffff0` 掩码），CommonCrypto 3DES 解不出来；网易 eapi 为大写 hex；
   酷狗 KRC 词元组是 3 段 `<rel,dur,0>`。
 - Spotify OAuth 回调必须用 `127.0.0.1`，`localhost` 自 2025-04 起不被接受。
+- 未签名二进制里跑 `NSAppleScript` 会在 TCC 授权弹窗上**永久卡死**（tccd 里 responsible 是宿主进程）。改用常驻
+  `osascript -l JavaScript` 助手读 stdin 命令/写 stdout JSON（`console.log` 走 stderr），脚本内用
+  `t0/t1` 包住 Apple Event 取中点：往返 ~33ms、偏差 ~±5ms；若用进程启停当时间戳会早 ~100ms。
+- `DispatchSource` 信号源必须持有引用：局部变量一出作用域即释放=取消，SIGINT 处理器永远不触发。
+- 子进程退出不自动级联：适配器 perl/osascript 助手需要 `SIGTERM→等待→SIGKILL` 的同步 terminate，
+  在 `applicationWillTerminate` / 信号处理器里同步调用，否则 App/CLI 退出后留孤儿进程。

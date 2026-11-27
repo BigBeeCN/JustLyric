@@ -1,0 +1,63 @@
+name: JustLyric
+options:
+  bundleIdPrefix: com.bigbeecn
+  deploymentTarget:
+    macOS: "15.0"
+
+packages:
+  JustLyricPackage:
+    path: .
+
+targets:
+  JustLyric:
+    type: application
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: App/Sources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleName: JustLyric
+        CFBundleDisplayName: JustLyric
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSMinimumSystemVersion: "15.0"
+        NSPrincipalClass: NSApplication
+        NSAppleEventsUsageDescription: JustLyric reads playback position from Spotify and Music to sync lyrics.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bigbeecn.justlyric4
+        PRODUCT_NAME: JustLyric
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: App/JustLyric.entitlements
+        ENABLE_HARDENED_RUNTIME: NO
+        DEVELOPMENT_TEAM: ""
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: JustLyricPackage
+        product: LyricsUI
+      - package: JustLyricPackage
+        product: NowPlaying
+      - package: JustLyricPackage
+        product: LyricsSources
+      - package: JustLyricPackage
+        product: LyricsKit
+    postCompileScripts:
+      - name: Copy MediaRemoteAdapter
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          VENDOR="${SRCROOT}/Vendor/mediaremote-adapter"
+          DEST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/MediaRemoteAdapter"
+          if [ ! -f "$VENDOR/src/bin/mediaremote-adapter.pl" ] \
+             || [ ! -f "$VENDOR/build/MediaRemoteAdapter.framework/MediaRemoteAdapter" ] \
+             || [ ! -f "$VENDOR/build/MediaRemoteAdapterTestClient" ]; then
+            echo "error: mediaremote-adapter missing — run scripts/bootstrap-adapter.sh first" >&2
+            exit 1
+          fi
+          mkdir -p "$DEST"
+          ditto "$VENDOR/src/bin/mediaremote-adapter.pl" "$DEST/mediaremote-adapter.pl"
+          ditto "$VENDOR/build/MediaRemoteAdapter.framework" "$DEST/MediaRemoteAdapter.framework"
+          ditto "$VENDOR/build/MediaRemoteAdapterTestClient" "$DEST/MediaRemoteAdapterTestClient"

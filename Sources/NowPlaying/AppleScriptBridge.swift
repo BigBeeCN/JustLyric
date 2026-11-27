@@ -1,0 +1,241 @@
+import Foundation
+import AppKit
+import LyricsKit
+
+/// One Apple-Event position/metadata sample.
+public struct ASSample: Sendable, Hashable {
+    public var position: Double     // seconds
+    public var host: Double         // monotonic host at in-script epoch midpoint
+    public var rtt: Double          // full IPC round trip (send→receive)
+    public var aeRTT: Double        // Apple-Event RTT measured inside the helper (t1−t0)
+    public var ipcRTT: Double       // same as rtt — kept explicit for diagnostics
+    public var midBias: Double      // process-midpoint − in-script-midpoint (the bias we removed)
+    public var playing: Bool
+    public var title: String?
+    public var artist: String?
+    public var album: String?
+    public var durationMs: Int?
+    public var trackID: String?
+
+    public init(position: Double, host: Double, rtt: Double, aeRTT: Double,
+                midBias: Double, playing: Bool, title: String?, artist: String?,
+                album: String?, durationMs: Int?, trackID: String?) {
+        self.position = position
+        self.host = host
+        self.rtt = rtt
+        self.aeRTT = aeRTT
+        self.ipcRTT = rtt
+        self.midBias = midBias
+        self.playing = playing
+        self.title = title
+        self.artist = artist
+        self.album = album
+        self.durationMs = durationMs
+        self.trackID = trackID
+    }
+}
+
+/// Persistent `/usr/bin/osascript -l JavaScript` helper reading one command
+/// per line on stdin and replying JSON on stdout. The helper brackets the
+/// Apple Events with t0/t1 *inside the script*, so the sample's host is the
+/// true epoch midpoint (~25 ms aeRTT) — not the process midpoint (~100 ms
+/// early for spawn-per-call). ONE serial owner; a player is never scripted
+/// unless NSRunningApplication says it is running (the event would launch
+/// it). Replies time out at 2 s ⇒ failed sample + helper restart with
+/// exponential backoff.
+public final class AppleScriptBridge: @unchecked Sendable {
+    // @unchecked: all mutable state is confined to `queue`; `terminateLock`
+    // guards the synchronous kill path.
+    public static let spotify = "com.spotify.client"
+    public static let music = "com.apple.Music"
+    public static let supportedPlayers = [spotify, music]
+
+    private let queue = DispatchQueue(label: "justlyric.applescript.serial")
+
+    private var proc: Process?
+    private var stdin: FileHandle?
+    private var lineBuffer = Data()
+    private var pending: (cont: CheckedContinuation<ASSample?, Never>, sendHost: Double)?
+    private var timeoutItem: DispatchWorkItem?
+    private var backoff: Double = 0          // seconds before next respawn allowed
+    private var respawnNotBefore: Double = 0 // host time
+
+    private let terminateLock = NSLock()
+    private var procToTerminate: Process?
+
+    public init() {}
+
+    public func isPlayerRunning(_ bundleID: String) -> Bool {
+        !NSRunningApplication
+            .runningApplications(withBundleIdentifier: bundleID).isEmpty
+    }
+
+    /// Synchronous kill — safe to call during app teardown.
+    public nonisolated func terminateNow() {
+        terminateLock.lock()
+        let p = procToTerminate
+        procToTerminate = nil
+        terminateLock.unlock()
+        guard let p, p.isRunning else { return }
+        p.terminate()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.7) {
+            if p.isRunning { kill(p.processIdentifier, SIGKILL) }
+        }
+    }
+
+    public func sample(bundleID: String) async -> ASSample? {
+        guard Self.supportedPlayers.contains(bundleID),
+              isPlayerRunning(bundleID) else { return nil }
+        return await withCheckedContinuation { cont in
+            queue.async { [self] in
+                guard pending == nil else { cont.resume(returning: nil); return }
+                let cmd = bundleID == Self.spotify ? "spotify" : "music"
+                pendingBundle = bundleID
+                guard send(command: cmd) else { cont.resume(returning: nil); return }
+                pending = (cont, HostClock.now())
+                let item = DispatchWorkItem { [weak self] in self?.onTimeout() }
+                timeoutItem = item
+                queue.asyncAfter(deadline: .now() + 2.0, execute: item)
+            }
+        }
+    }
+
+    // MARK: - helper lifecycle (queue-confined)
+
+    private func helperURL() -> URL? {
+        Bundle.module.url(forResource: "aplayer", withExtension: "jxa")
+    }
+
+    private func ensureHelper() -> Bool {
+        if let p = proc, p.isRunning { return true }
+        guard HostClock.now() >= respawnNotBefore,
+              let script = helperURL() else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-l", "JavaScript", script.path]
+        let inPipe = Pipe(), outPipe = Pipe()
+        p.standardInput = inPipe
+        p.standardOutput = outPipe
+        p.standardError = FileHandle.nullDevice
+        outPipe.fileHandleForReading.readabilityHandler = { [weak self] fh in
+            let data = fh.availableData
+            guard !data.isEmpty, let self else { return }
+            self.queue.async { self.consumeStdout(data) }
+        }
+        p.terminationHandler = { [weak self] p2 in
+            guard let self else { return }
+            self.queue.async { self.onExit(p2) }
+        }
+        do {
+            try p.run()
+        } catch {
+            return false
+        }
+        proc = p
+        stdin = inPipe.fileHandleForWriting
+        terminateLock.lock()
+        procToTerminate = p
+        terminateLock.unlock()
+        return true
+    }
+
+    private func send(command: String) -> Bool {
+        guard ensureHelper(), let stdin else { return false }
+        do {
+            try stdin.write(contentsOf: Data((command + "\n").utf8))
+            return true
+        } catch {
+            restartHelper()
+            return false
+        }
+    }
+
+    private func consumeStdout(_ data: Data) {
+        lineBuffer.append(data)
+        while let nl = lineBuffer.firstIndex(of: 0x0a) {
+            let line = lineBuffer.prefix(nl)
+            lineBuffer = lineBuffer.dropFirst(nl + 1)
+            handleReply(line: Data(line))
+        }
+    }
+
+    private func handleReply(line: Data) {
+        guard let pend = pending else { return }
+        pending = nil
+        timeoutItem?.cancel()
+        timeoutItem = nil
+        let recvHost = HostClock.now()
+        backoff = 0
+
+        guard let obj = try? JSONSerialization.jsonObject(with: line)
+                as? [String: Any], obj["error"] == nil else {
+            pend.cont.resume(returning: nil)
+            return
+        }
+        pend.cont.resume(returning: makeSample(
+            dict: obj, sendHost: pend.sendHost, recvHost: recvHost,
+            bundle: pendingBundle))
+    }
+
+    private var pendingBundle = ""
+
+    private func makeSample(dict: [String: Any], sendHost: Double,
+                            recvHost: Double, bundle: String) -> ASSample {
+        let playing = (dict["state"] as? String) == "playing"
+        let t0 = dict["t0"] as? Double ?? 0
+        let t1 = dict["t1"] as? Double ?? t0
+        let midEpoch = (t0 + t1) / 2
+        let host = recvHost - (Date().timeIntervalSince1970 - midEpoch)
+        let procMid = (sendHost + recvHost) / 2
+        let dur = dict["duration"] as? Double
+        let durMs = dur.map { bundle == Self.spotify ? Int($0) : Int($0 * 1000) }
+        func str(_ k: String) -> String? {
+            (dict[k] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        return ASSample(
+            position: dict["pos"] as? Double ?? 0,
+            host: host,
+            rtt: recvHost - sendHost,
+            aeRTT: max(0, t1 - t0),
+            midBias: procMid - host,
+            playing: playing,
+            title: str("name"), artist: str("artist"), album: str("album"),
+            durationMs: durMs, trackID: str("id"))
+    }
+
+    private func onTimeout() {
+        guard let pend = pending else { return }
+        pending = nil
+        timeoutItem = nil
+        pend.cont.resume(returning: nil)
+        restartHelper()
+    }
+
+    private func onExit(_ p: Process) {
+        guard p === proc else { return }
+        proc = nil
+        stdin = nil
+        terminateLock.lock()
+        procToTerminate = nil
+        terminateLock.unlock()
+        if let pend = pending {
+            pending = nil
+            timeoutItem?.cancel()
+            timeoutItem = nil
+            pend.cont.resume(returning: nil)
+        }
+        backoff = min(backoff == 0 ? 1 : backoff * 2, 30)
+        respawnNotBefore = HostClock.now() + backoff
+    }
+
+    private func restartHelper() {
+        if let p = proc, p.isRunning { p.terminate() }
+        proc = nil
+        stdin = nil
+        terminateLock.lock()
+        procToTerminate = nil
+        terminateLock.unlock()
+        backoff = min(backoff == 0 ? 1 : backoff * 2, 30)
+        respawnNotBefore = HostClock.now() + backoff
+    }
+}

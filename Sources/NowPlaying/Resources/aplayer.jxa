@@ -1,0 +1,61 @@
+// aplayer.jxa — persistent Apple-Event position helper.
+// Protocol: one command per line on stdin ("spotify" | "music"),
+// one JSON line per reply on stdout (console.log goes to stderr).
+// t0 is taken right before the Apple Events, t1 right after, so the
+// caller can use the in-script epoch midpoint (t0+t1)/2 as the instant
+// the player's position was read — aeRTT = t1 - t0 ≈ 25 ms.
+ObjC.import('stdlib');
+
+var stdin = $.NSFileHandle.fileHandleWithStandardInput;
+var stdout = $.NSFileHandle.fileHandleWithStandardOutput;
+
+function reply(obj) {
+  var s = JSON.stringify(obj) + "\n";
+  stdout.writeData(
+    $.NSString.alloc.initWithString(s)
+      .dataUsingEncoding($.NSUTF8StringEncoding));
+}
+
+function run(cmd) {
+  var appName = cmd === "music" ? "Music" : "Spotify";
+  var app = Application(appName);
+  var r = { state: "", pos: 0, t0: 0, t1: 0,
+            name: "", artist: "", album: "", duration: 0, id: "" };
+  // Never touch a player that isn't running — any Apple Event would launch it.
+  if (!app.running()) { r.state = "notRunning"; return r; }
+  // Metadata first — the t0..t1 bracket wraps ONLY state+position so the
+  // epoch midpoint ≈ the instant the position was read (~2 AEs ≈ 25 ms).
+  // A stopped player errors on `current track`; keep the state read alive.
+  try {
+    var t = app.currentTrack;
+    r.name = t.name();
+    r.artist = t.artist();
+    r.album = t.album();
+    r.duration = t.duration();            // Spotify: ms, Music: s
+    r.id = (appName === "Spotify") ? t.id() : t.persistentID();
+  } catch (e) { /* stopped */ }
+  r.t0 = $.NSDate.date.timeIntervalSince1970;
+  r.state = app.playerState();
+  try { r.pos = app.playerPosition(); } catch (e) { r.pos = 0; }
+  r.t1 = $.NSDate.date.timeIntervalSince1970;
+  return r;
+}
+
+var leftover = "";
+while (true) {
+  var chunk = stdin.availableData;          // blocks; 0 bytes at EOF
+  if (chunk.length === 0) break;
+  leftover += $.NSString.alloc
+    .initWithDataEncoding(chunk, $.NSUTF8StringEncoding).js;
+  var i;
+  while ((i = leftover.indexOf("\n")) >= 0) {
+    var line = leftover.substring(0, i).trim();
+    leftover = leftover.substring(i + 1);
+    if (line.length === 0) continue;
+    try {
+      reply(run(line));
+    } catch (e) {
+      reply({ error: String(e.message || e) });
+    }
+  }
+}

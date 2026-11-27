@@ -3,14 +3,14 @@
 > 原则：先打通薄主干，再逐层加深；每阶段一个真人闸门（验收歌单 + Lyricify Mobile 并排听歌）。
 > 不给日期，只给闸门。
 
-## 当前阶段：P0 · 整理与技术验证
+## 当前阶段：P1 · 薄主干
 
 ## 阶段与闸门
 
 | 阶段 | 内容 | 闸门 | 状态 |
 |---|---|---|---|
-| P0 | 新仓 + 三份文档；Spike A（mediaremote-adapter）、B（国内词源可用性）、C（TextRenderer 性能） | 三个 Spike 有可复现命令与结果；验收歌单在 Lyricify Mobile 上的表现已登记 | 进行中 |
-| P1 | 薄主干：任意播放器 + 正确时钟 + 单源行级歌词 + 调试 HUD | 5 首 × Spotify/网易云/浏览器各 30 分钟；换行肉眼无差；切歌 1s 内出词；seek/暂停/恢复不跳不倒退 | 未开始 |
+| P0 | 新仓 + 三份文档；Spike A（mediaremote-adapter）、B（国内词源可用性）、C（TextRenderer 性能） | 三个 Spike 有可复现命令与结果；验收歌单在 Lyricify Mobile 上的表现已登记 | 完成（余项并入 P1 闸门） |
+| P1 | 薄主干：任意播放器 + 正确时钟 + 单源行级歌词 + 调试 HUD | 5 首 × Spotify/网易云/浏览器各 30 分钟；换行肉眼无差；切歌 1s 内出词；seek/暂停/恢复不跳不倒退 | 进行中 |
 | P2 | 多源逐字管线：移植 LyricsCore + 源协议 + 匹配经验；缓存；手动校正；`lyricsctl eval` | 逐字命中率 ≥ Lyricify Mobile；配错 0；翻译无杂质；源失败全可见 | 未开始 |
 | P3 | AM 风主窗歌词页（先 Playground 调质感） | 并排录屏质感认可；120Hz 无掉帧；拉伸不卡；无裁字/白块/重影 | 未开始 |
 | P4 | 按设备输出延迟、四层偏移、跟拍校准、稳定性、最小设置窗 | 连续 1 周日常使用无需重启或手动修正 | 未开始 |
@@ -22,10 +22,26 @@
 
 - [x] 新建私有仓库 `~/Projects/JustLyric-v4`，AGENTS.md / ROADMAP.md / 验收歌单草稿
 - [x] Spike A：`spikes/mediaremote` — adapter v0.8.0 可用（Spotify 元数据/封面/事件全通）。**结论：Spotify 的 MR 锚点 (elapsed, timestamp) 每次偏 −2.1s…+0.2s 不等，不能作绝对位置**；Spotify/Music 以 AppleScript 轮询为位置主源，MR 负责事件与其它播放器
-- [ ] Spike A 补测（需用户）：网易云、浏览器播放时的 MR 锚点精度
+- [→P1] Spike A 补测（需用户）：网易云、浏览器播放时的 MR 锚点精度
 - [x] Spike B：`spikes/lyricsctl` — 4 源今日全部可用；6 首测试歌每首都有 ≥1 个逐字源（QQ 6/6 逐字）。待办：候选需打分排序（取首条会配到旧版/翻唱）
 - [x] Spike C：`spikes/karaoke` — TextRenderer 可行：12 行场景 draw() 均值 0.52ms、p99 1.1ms，60fps 稳定，CPU ≈11%（本机屏幕仅 60Hz，120Hz 未测）。风险：`Text + Text` 在 macOS 26 已弃用
-- [ ] 用户：补全验收歌单并登记 Lyricify Mobile 表现
+- [x] 第一轮词源实测 12 首（`spikes/lyricsctl/RESULTS.md` 末节）：12/12 有逐字源；6 次首候选配错
+- [→P1] 用户：补全验收歌单剩余 8 类并登记 Lyricify Mobile 时间轴
+
+## P1 明细
+
+范围：播放器 → 时钟 → QQ 单源（只按行显示）→ 主窗 + 调试 HUD。不做：逐字填色、多源、缓存、封面、设置窗。
+
+- 工程：根 `Package.swift`（Swift 6 严格并发，macOS 15）含 `LyricsKit` / `NowPlaying` / `LyricsSources` / `LyricsUI` / `jlctl`；
+  `project.yml` 生成 `JustLyric.app`（`com.bigbeecn.justlyric4`，无沙盒，ad-hoc 签名）；`scripts/bootstrap-adapter.sh` 拉取并构建 adapter v0.8.0
+- 时钟：`PlaybackClock` 锚点 + 外推；误差 >300ms 直接跳（seek），否则 ±5% 变速在 ~1s 内收敛（播放中显示位置永不倒退）
+- 位置来源：Spotify / Music 用 AppleScript 轮询（专用串行队列，播放中 1Hz，MR 事件触发立即轮询，不运行时不发 AppleScript）；
+  其它播放器用 MR 锚点（防重盖章、防 elapsed=0 挂旧 timestamp）；MR 挂掉时 Spotify/Music 仍可用
+- adapter 子进程：diff 合并（null 删除）、退避重启 1→30s、健康状态进 HUD
+- 歌词：QQ 搜索 → 简单打分选候选（去括号后缀比标题、艺人交集、时长、版本词淘汰）→ QRC 取行级；代次令牌防旧词覆盖；
+  每次结果（命中/无结果/报错/淘汰原因）进 HUD
+- 主窗：当前行高亮居中滚动；HUD 显示播放器、位置来源、位置、样本误差、AS 往返、MR 健康、候选与打分、诊断偏移
+- `jlctl now`（无界面打印融合后的状态与时钟）、`jlctl lyrics`（搜索+选择+取词，打印候选打分）
 
 ## 不做清单（至少到 P5 之前）
 
