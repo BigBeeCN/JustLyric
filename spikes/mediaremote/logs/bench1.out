@@ -1,0 +1,126 @@
+t=   0.0 as= 146.291 extrap=     nil dE=    nilms dN=    nilms rtt=137ms
+t=   1.0 as= 147.181 extrap= 145.042 dE=-2139.3ms dN=-4353.0ms rtt=26ms
+t=   2.0 as= 148.182 extrap= 146.042 dE=-2139.6ms dN=-5354.0ms rtt=24ms
+t=   3.0 as= 149.185 extrap= 147.045 dE=-2139.8ms dN=-6357.0ms rtt=23ms
+t=   4.0 as= 150.188 extrap= 148.047 dE=-2141.3ms dN=-7360.0ms rtt=24ms
+t=   5.0 as= 149.440 extrap= 150.656 dE= 1216.2ms dN=   -0.0ms rtt=25ms
+t=   6.0 as= 149.440 extrap= 150.653 dE= 1212.7ms dN=   -0.0ms rtt=27ms
+t=   7.0 as= 149.440 extrap= 151.654 dE= 2213.7ms dN=   -0.0ms rtt=28ms
+t=   8.0 as= 149.440 extrap= 152.653 dE= 3213.1ms dN=   -0.0ms rtt=26ms
+t=   9.0 as= 149.440 extrap= 153.655 dE= 4215.2ms dN=   -0.0ms rtt=24ms
+t=  10.0 as= 149.440 extrap= 154.659 dE= 5218.6ms dN=   -0.0ms rtt=23ms
+t=  11.0 as= 149.440 extrap= 155.656 dE= 6216.4ms dN=   -0.0ms rtt=25ms
+t=  12.0 as= 149.440 extrap= 156.660 dE= 7219.9ms dN=   -0.0ms rtt=24ms
+t=  13.0 as= 149.440 extrap= 157.660 dE= 8219.9ms dN=   -0.0ms rtt=22ms
+t=  14.0 as= 149.440 extrap= 158.659 dE= 9219.1ms dN=   -0.0ms rtt=23ms
+t=  15.0 as= 149.440 extrap= 159.656 dE=10216.3ms dN=   -0.0ms rtt=25ms
+t=  16.0 as= 149.440 extrap= 160.653 dE=11213.3ms dN=   -0.0ms rtt=26ms
+t=  17.0 as= 149.440 extrap= 161.655 dE=12214.6ms dN=   -0.0ms rtt=22ms
+t=  18.0 as= 149.440 extrap= 162.657 dE=13216.6ms dN=   -0.0ms rtt=24ms
+t=  19.0 as= 149.440 extrap= 163.655 dE=14215.2ms dN=   -0.0ms rtt=26ms
+t=  20.0 as= 149.440 extrap= 164.653 dE=15213.1ms dN=   -0.0ms rtt=27ms
+t=  21.0 as= 149.440 extrap= 165.657 dE=16216.6ms dN=   -0.0ms rtt=24ms
+t=  22.0 as= 149.440 extrap= 166.655 dE=17214.9ms dN=   -0.0ms rtt=24ms
+t=  23.0 as= 149.440 extrap= 167.658 dE=18218.1ms dN=   -0.0ms rtt=24ms
+t=  24.0 as= 149.440 extrap= 168.654 dE=19214.2ms dN=   -0.0ms rtt=24ms
+t=  25.0 as= 149.440 extrap= 169.653 dE=20213.0ms dN=   -0.0ms rtt=27ms
+t=  26.0 as= 149.440 extrap= 170.662 dE=21222.1ms dN=   -0.0ms rtt=26ms
+t=  27.0 as= 149.440 extrap= 171.654 dE=22213.9ms dN=   -0.0ms rtt=24ms
+t=  28.0 as= 149.440 extrap= 172.657 dE=23217.0ms dN=   -0.0ms rtt=23ms
+t=  29.0 as= 149.440 extrap= 173.654 dE=24214.1ms dN=   -0.0ms rtt=25ms
+t=  30.0 as= 149.440 extrap= 174.659 dE=25218.9ms dN=   -0.0ms rtt=24ms
+t=  31.0 as= 149.440 extrap= 175.656 dE=26216.0ms dN=   -0.0ms rtt=25ms
+t=  32.0 as= 149.440 extrap= 176.655 dE=27215.0ms dN=   -0.0ms rtt=25ms
+t=  33.0 as= 149.440 extrap= 177.653 dE=28213.4ms dN=   -0.0ms rtt=27ms
+t=  34.0 as= 149.440 extrap= 178.662 dE=29222.1ms dN=   -0.0ms rtt=27ms
+t=  35.0 as= 149.440 extrap= 179.656 dE=30216.5ms dN=   -0.0ms rtt=24ms
+t=  36.0 as= 149.440 extrap= 180.659 dE=31219.2ms dN=   -0.0ms rtt=24ms
+t=  37.0 as= 149.440 extrap= 181.659 dE=32218.5ms dN=   -0.0ms rtt=22ms
+t=  38.0 as= 149.440 extrap= 182.663 dE=33222.8ms dN=   -0.0ms rtt=26ms
+t=  39.0 as= 149.440 extrap= 183.653 dE=34213.0ms dN=   -0.0ms rtt=29ms
+t=  40.0 as= 149.440 extrap= 184.662 dE=35222.1ms dN=   -0.0ms rtt=26ms
+t=  41.0 as= 149.440 extrap= 185.662 dE=36222.2ms dN=   -0.0ms rtt=26ms
+t=  42.0 as= 149.440 extrap= 186.652 dE=37212.5ms dN=   -0.0ms rtt=27ms
+t=  43.0 as= 149.440 extrap= 187.654 dE=38214.3ms dN=   -0.0ms rtt=24ms
+t=  44.0 as= 149.440 extrap= 188.657 dE=39216.9ms dN=   -0.0ms rtt=23ms
+t=  45.0 as= 149.440 extrap= 189.656 dE=40216.1ms dN=   -0.0ms rtt=25ms
+t=  46.0 as= 149.440 extrap= 190.656 dE=41216.5ms dN=   -0.0ms rtt=24ms
+t=  47.0 as= 149.440 extrap= 191.653 dE=42212.7ms dN=   -0.0ms rtt=28ms
+t=  48.0 as= 149.440 extrap= 192.653 dE=43212.5ms dN=   -0.0ms rtt=26ms
+t=  49.0 as= 149.440 extrap= 193.656 dE=44216.2ms dN=   -0.0ms rtt=24ms
+t=  50.0 as= 149.440 extrap= 194.654 dE=45213.6ms dN=   -0.0ms rtt=24ms
+t=  51.0 as= 149.440 extrap= 195.659 dE=46218.9ms dN=   -0.0ms rtt=24ms
+t=  52.0 as= 149.440 extrap= 196.660 dE=47219.6ms dN=   -0.0ms rtt=22ms
+t=  53.0 as= 149.440 extrap= 197.658 dE=48218.4ms dN=   -0.0ms rtt=25ms
+t=  54.0 as= 149.440 extrap= 198.658 dE=49218.0ms dN=   -0.0ms rtt=26ms
+t=  55.0 as= 149.440 extrap= 199.659 dE=50218.6ms dN=   -0.0ms rtt=23ms
+t=  56.0 as= 149.440 extrap= 200.656 dE=51215.9ms dN=   -0.0ms rtt=25ms
+t=  57.0 as= 149.440 extrap= 201.659 dE=52218.7ms dN=   -0.0ms rtt=24ms
+t=  58.0 as= 149.440 extrap= 202.656 dE=53216.1ms dN=   -0.0ms rtt=24ms
+t=  59.0 as= 149.440 extrap= 203.660 dE=54219.8ms dN=   -0.0ms rtt=22ms
+t=  60.0 as= 149.440 extrap= 204.654 dE=55213.6ms dN=   -0.0ms rtt=25ms
+t=  61.0 as= 149.440 extrap= 205.656 dE=56215.9ms dN=   -0.0ms rtt=25ms
+t=  62.0 as= 149.440 extrap= 206.654 dE=57214.3ms dN=   -0.0ms rtt=25ms
+t=  63.0 as= 149.440 extrap= 207.654 dE=58214.2ms dN=   -0.0ms rtt=24ms
+t=  64.0 as= 149.440 extrap= 208.654 dE=59213.8ms dN=   -0.0ms rtt=26ms
+t=  65.0 as= 149.440 extrap= 209.659 dE=60219.3ms dN=   -0.0ms rtt=22ms
+t=  66.0 as= 149.440 extrap= 210.653 dE=61212.7ms dN=   -0.0ms rtt=26ms
+t=  67.0 as= 149.440 extrap= 211.659 dE=62218.6ms dN=   -0.0ms rtt=22ms
+t=  68.0 as= 149.440 extrap= 212.658 dE=63218.1ms dN=   -0.0ms rtt=25ms
+t=  69.0 as= 149.440 extrap= 213.663 dE=64223.1ms dN=   -0.0ms rtt=26ms
+t=  70.0 as= 149.440 extrap= 214.652 dE=65212.1ms dN=   -0.0ms rtt=27ms
+t=  71.0 as= 149.440 extrap= 215.654 dE=66214.2ms dN=   -0.0ms rtt=23ms
+t=  72.0 as= 149.440 extrap= 216.661 dE=67221.5ms dN=   -0.0ms rtt=27ms
+t=  73.0 as= 149.440 extrap= 217.659 dE=68219.5ms dN=   -0.0ms rtt=23ms
+t=  74.0 as= 149.440 extrap= 218.658 dE=69218.3ms dN=   -0.0ms rtt=26ms
+t=  75.0 as= 149.440 extrap= 219.655 dE=70215.3ms dN=   -0.0ms rtt=25ms
+t=  76.0 as= 149.440 extrap= 220.654 dE=71214.0ms dN=   -0.0ms rtt=24ms
+t=  77.0 as= 149.440 extrap= 221.658 dE=72218.1ms dN=   -0.0ms rtt=24ms
+t=  78.0 as= 149.440 extrap= 222.658 dE=73218.3ms dN=   -0.0ms rtt=23ms
+t=  79.0 as= 149.440 extrap= 223.667 dE=74226.7ms dN=   -0.0ms rtt=32ms
+t=  80.0 as= 149.440 extrap= 224.652 dE=75212.2ms dN=   -0.0ms rtt=26ms
+t=  81.0 as= 149.440 extrap= 225.654 dE=76214.0ms dN=   -0.0ms rtt=26ms
+t=  82.0 as= 149.440 extrap= 226.655 dE=77214.8ms dN=   -0.0ms rtt=24ms
+t=  83.0 as= 149.440 extrap= 227.654 dE=78213.6ms dN=   -0.0ms rtt=24ms
+t=  84.0 as= 149.440 extrap= 228.653 dE=79212.9ms dN=   -0.0ms rtt=27ms
+t=  85.0 as= 149.440 extrap= 229.654 dE=80214.0ms dN=   -0.0ms rtt=26ms
+t=  86.0 as= 149.440 extrap= 230.660 dE=81219.6ms dN=   -0.0ms rtt=23ms
+t=  87.0 as= 149.440 extrap= 231.656 dE=82215.6ms dN=   -0.0ms rtt=25ms
+t=  88.0 as= 149.440 extrap= 232.659 dE=83218.7ms dN=   -0.0ms rtt=24ms
+t=  89.0 as= 149.440 extrap= 233.658 dE=84217.8ms dN=   -0.0ms rtt=25ms
+t=  90.0 as= 149.440 extrap= 234.653 dE=85212.7ms dN=   -0.0ms rtt=27ms
+t=  91.0 as= 149.440 extrap= 235.655 dE=86215.5ms dN=   -0.0ms rtt=24ms
+t=  92.0 as= 149.440 extrap= 236.652 dE=87211.8ms dN=   -0.0ms rtt=27ms
+t=  93.0 as= 149.440 extrap= 237.653 dE=88212.8ms dN=   -0.0ms rtt=26ms
+t=  94.0 as= 149.440 extrap= 238.660 dE=89219.6ms dN=   -0.0ms rtt=22ms
+t=  95.0 as= 149.440 extrap= 239.653 dE=90213.1ms dN=   -0.0ms rtt=25ms
+t=  96.0 as= 149.440 extrap= 240.657 dE=91216.6ms dN=   -0.0ms rtt=28ms
+t=  97.0 as= 150.901 extrap= 150.916 dE=   14.7ms dN=-1204.0ms rtt=24ms
+t=  98.0 as= 151.892 extrap= 150.909 dE= -983.0ms dN=-2195.0ms rtt=27ms
+t=  99.0 as= 152.894 extrap= 151.911 dE= -983.2ms dN=-3197.0ms rtt=23ms
+t= 100.0 as= 153.894 extrap= 152.913 dE= -981.4ms dN=-4197.0ms rtt=30ms
+t= 101.0 as= 154.901 extrap= 153.918 dE= -982.9ms dN=-5204.0ms rtt=26ms
+t= 102.0 as= 155.899 extrap= 154.916 dE= -983.4ms dN=-6202.0ms rtt=25ms
+t= 103.0 as= 156.911 extrap= 155.919 dE= -991.6ms dN=-7214.0ms rtt=39ms
+t= 104.0 as= 157.908 extrap= 156.918 dE= -989.6ms dN=-8211.0ms rtt=40ms
+t= 105.0 as= 158.908 extrap= 157.923 dE= -985.2ms dN=-9211.0ms rtt=33ms
+t= 106.0 as= 159.892 extrap= 158.910 dE= -982.2ms dN=-10195.0ms rtt=26ms
+t= 107.0 as= 160.895 extrap= 159.913 dE= -982.3ms dN=-11198.0ms rtt=24ms
+t= 108.0 as= 161.892 extrap= 160.908 dE= -983.9ms dN=-12195.0ms rtt=24ms
+t= 109.0 as= 162.908 extrap= 161.920 dE= -987.7ms dN=-13211.0ms rtt=35ms
+t= 110.0 as= 163.908 extrap= 162.922 dE= -985.8ms dN=-14211.0ms rtt=32ms
+t= 111.0 as= 164.898 extrap= 163.915 dE= -983.2ms dN=-15201.0ms rtt=24ms
+t= 112.0 as= 165.894 extrap= 164.911 dE= -982.9ms dN=-16197.0ms rtt=22ms
+t= 113.0 as= 166.898 extrap= 165.916 dE= -981.8ms dN=-17201.0ms rtt=26ms
+t= 114.0 as= 167.895 extrap= 166.912 dE= -982.7ms dN=-18198.0ms rtt=24ms
+t= 115.0 as= 168.908 extrap= 167.923 dE= -985.5ms dN=-19211.0ms rtt=34ms
+t= 116.0 as=   0.000 extrap= 168.920 dE=168920.3ms dN=149697.0ms rtt=36ms
+t= 117.0 as=   0.000 extrap=   1.221 dE= 1220.9ms dN=    0.0ms rtt=37ms
+t= 118.0 as=   0.000 extrap=   1.221 dE= 1221.2ms dN=    0.0ms rtt=25ms
+t= 119.0 as=   0.025 extrap=   2.212 dE= 2186.9ms dN=  -25.0ms rtt=25ms
+
+===== BENCH RESULTS =====
+samples N=119
+extrapolated vs AppleScript: mean=36589.9ms std=32593.9ms max|d|=168920.3ms
+naive elapsedTime vs AS:     mean=-568.1ms std=14511.9ms max|d|=149697.0ms
+AppleScript RTT: mean=26.6ms max=137.4ms

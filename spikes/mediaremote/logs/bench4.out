@@ -1,0 +1,141 @@
+stream args: ["--no-artwork", "--micros", "--no-diff"] micros=true
+t=   0.0 as=  44.730 extrap=     nil dE=    nilms anchor=0 age=63931534610515ms rtt=130ms
+t=   1.0 as=  45.626 extrap=  43.503 dE=-2122.8ms anchor=1795765006878599 age= 974ms rtt=28ms
+t=   2.0 as=  46.632 extrap=  44.509 dE=-2123.0ms anchor=1795765006878599 age=1979ms rtt=23ms
+t=   3.0 as=  47.627 extrap=  45.504 dE=-2122.8ms anchor=1795765006878599 age=2975ms rtt=24ms
+t=   4.0 as=  48.628 extrap=  46.505 dE=-2122.6ms anchor=1795765006878599 age=3976ms rtt=23ms
+t=   5.0 as=  49.632 extrap=  47.508 dE=-2124.3ms anchor=1795765006878599 age=4978ms rtt=23ms
+t=   6.0 as=  50.632 extrap=  48.509 dE=-2123.3ms anchor=1795765006878599 age=5979ms rtt=23ms
+t=   7.0 as=  51.632 extrap=  49.509 dE=-2123.0ms anchor=1795765006878599 age=6979ms rtt=23ms
+t=   8.0 as=  52.628 extrap=  50.505 dE=-2123.4ms anchor=1795765006878599 age=7975ms rtt=23ms
+t=   9.0 as=  53.629 extrap=  51.506 dE=-2122.9ms anchor=1795765006878599 age=8977ms rtt=24ms
+t=  10.0 as=  54.626 extrap=  52.504 dE=-2122.2ms anchor=1795765006878599 age=9974ms rtt=25ms
+t=  11.0 as=  55.627 extrap=  53.505 dE=-2122.4ms anchor=1795765006878599 age=10975ms rtt=24ms
+t=  12.0 as=  56.626 extrap=  54.503 dE=-2122.7ms anchor=1795765006878599 age=11974ms rtt=27ms
+t=  13.0 as=  57.626 extrap=  55.504 dE=-2122.4ms anchor=1795765006878599 age=12974ms rtt=27ms
+t=  14.0 as=  58.628 extrap=  56.505 dE=-2123.0ms anchor=1795765006878599 age=13975ms rtt=24ms
+t=  15.0 as=  59.634 extrap=  57.510 dE=-2124.4ms anchor=1795765006878599 age=14980ms rtt=21ms
+t=  16.0 as=  60.626 extrap=  58.503 dE=-2123.5ms anchor=1795765006878599 age=15973ms rtt=25ms
+t=  17.0 as=  61.630 extrap=  59.507 dE=-2123.4ms anchor=1795765006878599 age=16977ms rtt=23ms
+t=  18.0 as=  62.633 extrap=  60.509 dE=-2124.0ms anchor=1795765006878599 age=17979ms rtt=23ms
+t=  19.0 as=  63.623 extrap=  61.502 dE=-2121.3ms anchor=1795765006878599 age=18972ms rtt=27ms
+t=  20.0 as=  64.629 extrap=  62.505 dE=-2123.8ms anchor=1795765006878599 age=19976ms rtt=23ms
+t=  21.0 as=  65.633 extrap=  63.509 dE=-2123.8ms anchor=1795765006878599 age=20980ms rtt=22ms
+t=  22.0 as=  66.626 extrap=  64.503 dE=-2122.8ms anchor=1795765006878599 age=21974ms rtt=25ms
+t=  23.0 as=  67.626 extrap=  65.503 dE=-2123.1ms anchor=1795765006878599 age=22973ms rtt=26ms
+t=  24.0 as=  68.627 extrap=  66.505 dE=-2122.5ms anchor=1795765006878599 age=23975ms rtt=25ms
+t=  25.0 as=  69.626 extrap=  67.503 dE=-2123.1ms anchor=1795765006878599 age=24973ms rtt=25ms
+t=  26.0 as=  70.630 extrap=  68.506 dE=-2123.5ms anchor=1795765006878599 age=25977ms rtt=23ms
+t=  27.0 as=  71.634 extrap=  69.510 dE=-2123.6ms anchor=1795765006878599 age=26981ms rtt=23ms
+t=  28.0 as=  72.629 extrap=  70.506 dE=-2122.7ms anchor=1795765006878599 age=27977ms rtt=23ms
+t=  29.0 as=  73.628 extrap=  71.505 dE=-2123.2ms anchor=1795765006878599 age=28975ms rtt=25ms
+t=  30.0 as=  74.626 extrap=  72.504 dE=-2121.9ms anchor=1795765006878599 age=29975ms rtt=25ms
+t=  31.0 as=  75.627 extrap=  73.505 dE=-2122.4ms anchor=1795765006878599 age=30975ms rtt=25ms
+t=  32.0 as=  76.626 extrap=  74.504 dE=-2122.3ms anchor=1795765006878599 age=31974ms rtt=26ms
+t=  33.0 as=  77.629 extrap=  75.506 dE=-2122.8ms anchor=1795765006878599 age=32977ms rtt=23ms
+t=  34.0 as=  78.632 extrap=  76.508 dE=-2123.5ms anchor=1795765006878599 age=33979ms rtt=23ms
+t=  35.0 as=  79.633 extrap=  77.509 dE=-2124.1ms anchor=1795765006878599 age=34979ms rtt=22ms
+t=  36.0 as=  80.626 extrap=  78.504 dE=-2122.4ms anchor=1795765006878599 age=35974ms rtt=25ms
+t=  37.0 as=  81.634 extrap=  79.510 dE=-2124.0ms anchor=1795765006878599 age=36980ms rtt=21ms
+t=  38.0 as=  82.635 extrap=  80.512 dE=-2123.3ms anchor=1795765006878599 age=37982ms rtt=25ms
+t=  39.0 as=  83.623 extrap=  81.502 dE=-2120.5ms anchor=1795765006878599 age=38973ms rtt=29ms
+t=  40.0 as=  84.626 extrap=  82.504 dE=-2122.1ms anchor=1795765006878599 age=39974ms rtt=25ms
+t=  41.0 as=  85.627 extrap=  83.505 dE=-2122.4ms anchor=1795765006878599 age=40975ms rtt=23ms
+t=  42.0 as=  85.020 extrap=  85.859 dE=  838.5ms anchor=1795765051631578 age= 831ms rtt=23ms
+t=  43.0 as=  85.020 extrap=  85.623 dE=  603.4ms anchor=1795765052861189 age= 596ms rtt=25ms
+t=  44.0 as=  86.253 extrap=  85.711 dE= -541.8ms anchor=1795765054030174 age= 400ms rtt=24ms
+t=  45.0 as=  87.259 extrap=  86.716 dE= -543.3ms anchor=1795765054030174 age=1405ms rtt=22ms
+t=  46.0 as=  88.253 extrap=  87.710 dE= -542.9ms anchor=1795765054030174 age=2399ms rtt=24ms
+t=  47.0 as=  89.259 extrap=  88.716 dE= -543.4ms anchor=1795765054030174 age=3405ms rtt=22ms
+t=  48.0 as=  90.259 extrap=  89.716 dE= -542.6ms anchor=1795765054030174 age=4406ms rtt=22ms
+t=  49.0 as=  91.249 extrap=  90.709 dE= -540.2ms anchor=1795765054030174 age=5398ms rtt=29ms
+t=  50.0 as=  92.257 extrap=  91.714 dE= -543.2ms anchor=1795765054030174 age=6403ms rtt=24ms
+t=  51.0 as=  93.258 extrap=  92.715 dE= -542.9ms anchor=1795765054030174 age=7404ms rtt=23ms
+t=  52.0 as=  94.257 extrap=  93.714 dE= -543.0ms anchor=1795765054030174 age=8403ms rtt=24ms
+t=  53.0 as=  95.259 extrap=  94.715 dE= -543.9ms anchor=1795765054030174 age=9404ms rtt=22ms
+t=  54.0 as=  96.257 extrap=  95.714 dE= -542.9ms anchor=1795765054030174 age=10403ms rtt=24ms
+t=  55.0 as=  97.256 extrap=  96.713 dE= -543.1ms anchor=1795765054030174 age=11402ms rtt=23ms
+t=  56.0 as=  98.253 extrap=  97.710 dE= -543.0ms anchor=1795765054030174 age=12399ms rtt=22ms
+t=  57.0 as=  99.252 extrap=  98.710 dE= -541.7ms anchor=1795765054030174 age=13399ms rtt=24ms
+t=  58.0 as= 100.254 extrap=  99.711 dE= -542.6ms anchor=1795765054030174 age=14401ms rtt=23ms
+t=  59.0 as= 101.259 extrap= 100.715 dE= -543.6ms anchor=1795765054030174 age=15405ms rtt=22ms
+t=  60.0 as= 102.249 extrap= 101.709 dE= -540.2ms anchor=1795765054030174 age=16398ms rtt=28ms
+t=  61.0 as= 103.259 extrap= 102.716 dE= -543.4ms anchor=1795765054030174 age=17405ms rtt=23ms
+t=  62.0 as= 104.259 extrap= 103.715 dE= -543.7ms anchor=1795765054030174 age=18405ms rtt=22ms
+t=  63.0 as= 105.249 extrap= 104.708 dE= -541.4ms anchor=1795765054030174 age=19397ms rtt=26ms
+t=  64.0 as= 106.259 extrap= 105.716 dE= -543.1ms anchor=1795765054030174 age=20405ms rtt=23ms
+t=  65.0 as= 107.259 extrap= 106.715 dE= -543.8ms anchor=1795765054030174 age=21404ms rtt=22ms
+t=  66.0 as= 108.252 extrap= 107.710 dE= -541.9ms anchor=1795765054030174 age=22399ms rtt=24ms
+t=  67.0 as= 109.260 extrap= 108.718 dE= -542.4ms anchor=1795765054030174 age=23407ms rtt=24ms
+t=  68.0 as= 110.257 extrap= 109.714 dE= -542.5ms anchor=1795765054030174 age=24404ms rtt=24ms
+t=  69.0 as= 111.257 extrap= 110.714 dE= -542.6ms anchor=1795765054030174 age=25404ms rtt=24ms
+t=  70.0 as= 112.258 extrap= 111.714 dE= -544.3ms anchor=1795765054030174 age=26403ms rtt=22ms
+t=  71.0 as= 113.260 extrap= 112.716 dE= -544.4ms anchor=1795765054030174 age=27405ms rtt=21ms
+t=  72.0 as=  60.623 extrap=  60.823 dE=  199.7ms anchor=1795765081642568 age= 820ms rtt=22ms
+t=  73.0 as=  61.626 extrap=  61.827 dE=  201.0ms anchor=1795765081642568 age=1824ms rtt=24ms
+t=  74.0 as=  62.620 extrap=  62.822 dE=  201.6ms anchor=1795765081642568 age=2818ms rtt=25ms
+t=  75.0 as=  63.618 extrap=  63.821 dE=  202.9ms anchor=1795765081642568 age=3818ms rtt=27ms
+t=  76.0 as=  64.629 extrap=  64.829 dE=  199.5ms anchor=1795765081642568 age=4825ms rtt=20ms
+t=  77.0 as=  65.621 extrap=  65.823 dE=  202.4ms anchor=1795765081642568 age=5820ms rtt=26ms
+t=  78.0 as=  66.628 extrap=  66.828 dE=  199.6ms anchor=1795765081642568 age=6824ms rtt=21ms
+t=  79.0 as=  67.623 extrap=  67.825 dE=  201.6ms anchor=1795765081642568 age=7821ms rtt=24ms
+t=  80.0 as=  68.629 extrap=  68.828 dE=  199.2ms anchor=1795765081642568 age=8825ms rtt=21ms
+t=  81.0 as=  69.628 extrap=  69.828 dE=  200.1ms anchor=1795765081642568 age=9825ms rtt=23ms
+t=  82.0 as=  70.621 extrap=  70.822 dE=  201.2ms anchor=1795765081642568 age=10819ms rtt=25ms
+t=  83.0 as=  71.629 extrap=  71.829 dE=  200.1ms anchor=1795765081642568 age=11826ms rtt=21ms
+t=  84.0 as=  72.621 extrap=  72.822 dE=  201.4ms anchor=1795765081642568 age=12819ms rtt=24ms
+t=  85.0 as=  73.618 extrap=  73.821 dE=  203.1ms anchor=1795765081642568 age=13818ms rtt=28ms
+t=  86.0 as=  74.622 extrap=  74.823 dE=  201.4ms anchor=1795765081642568 age=14820ms rtt=24ms
+t=  87.0 as=  75.620 extrap=  75.822 dE=  201.7ms anchor=1795765081642568 age=15819ms rtt=27ms
+t=  88.0 as=  76.629 extrap=  76.829 dE=  199.6ms anchor=1795765081642568 age=16825ms rtt=21ms
+t=  89.0 as=  77.626 extrap=  77.826 dE=  200.2ms anchor=1795765081642568 age=17823ms rtt=23ms
+t=  90.0 as=  78.620 extrap=  78.821 dE=  201.2ms anchor=1795765081642568 age=18818ms rtt=24ms
+t=  91.0 as=  79.622 extrap=  79.823 dE=  200.6ms anchor=1795765081642568 age=19819ms rtt=22ms
+t=  92.0 as=  80.623 extrap=  80.823 dE=  199.6ms anchor=1795765081642568 age=20819ms rtt=22ms
+t=  93.0 as=  81.620 extrap=  81.821 dE=  201.0ms anchor=1795765081642568 age=21818ms rtt=25ms
+t=  94.0 as=  82.623 extrap=  82.825 dE=  201.7ms anchor=1795765081642568 age=22822ms rtt=24ms
+t=  95.0 as=  83.628 extrap=  83.828 dE=  200.2ms anchor=1795765081642568 age=23825ms rtt=22ms
+t=  96.0 as=  84.624 extrap=  84.825 dE=  201.0ms anchor=1795765081642568 age=24822ms rtt=24ms
+t=  97.0 as=  85.628 extrap=  85.828 dE=  199.9ms anchor=1795765081642568 age=25825ms rtt=22ms
+t=  98.0 as=  86.623 extrap=  86.824 dE=  201.0ms anchor=1795765081642568 age=26821ms rtt=23ms
+t=  99.0 as=  87.620 extrap=  87.821 dE=  201.0ms anchor=1795765081642568 age=27818ms rtt=26ms
+t= 100.0 as=  88.622 extrap=  88.823 dE=  201.0ms anchor=1795765081642568 age=28820ms rtt=23ms
+t= 101.0 as=  89.618 extrap=  89.821 dE=  202.8ms anchor=1795765081642568 age=29818ms rtt=27ms
+t= 102.0 as=   0.531 extrap=  90.827 dE=90296.0ms anchor=1795765081642568 age=30824ms rtt=22ms
+t= 103.0 as=   1.536 extrap=  91.825 dE=90288.8ms anchor=1795765081642568 age=31822ms rtt=24ms
+t= 104.0 as=   2.548 extrap=   0.449 dE=-2098.9ms anchor=1795765114021158 age= 444ms rtt=24ms
+t= 105.0 as=   3.549 extrap=   1.443 dE=-2105.9ms anchor=1795765114021158 age=1438ms rtt=27ms
+t= 106.0 as=   4.561 extrap=   2.447 dE=-2114.3ms anchor=1795765114021158 age=2442ms rtt=23ms
+t= 107.0 as=   5.565 extrap=   3.443 dE=-2121.5ms anchor=1795765114021158 age=3439ms rtt=26ms
+t= 108.0 as=   6.575 extrap=   4.445 dE=-2130.4ms anchor=1795765114021158 age=4440ms rtt=23ms
+t= 109.0 as=   7.581 extrap=   5.443 dE=-2137.8ms anchor=1795765114021158 age=5438ms rtt=26ms
+t= 110.0 as=   8.591 extrap=   6.445 dE=-2146.4ms anchor=1795765114021158 age=6440ms rtt=24ms
+t= 111.0 as=   9.598 extrap=   7.444 dE=-2154.2ms anchor=1795765114021158 age=7439ms rtt=24ms
+t= 112.0 as=  10.614 extrap=   8.450 dE=-2163.6ms anchor=1795765114021158 age=8446ms rtt=23ms
+t= 113.0 as=  11.652 extrap=  11.527 dE= -125.2ms anchor=1795765123366704 age=  80ms rtt=22ms
+t= 114.0 as=  12.656 extrap=  12.529 dE= -126.6ms anchor=1795765123366704 age=1083ms rtt=22ms
+t= 115.0 as=  13.651 extrap=  13.526 dE= -124.8ms anchor=1795765123366704 age=2080ms rtt=27ms
+t= 116.0 as=  14.655 extrap=  13.198 dE=-1457.1ms anchor=1795765125672789 age= 790ms rtt=23ms
+t= 117.0 as=   0.356 extrap=   0.561 dE=  205.3ms anchor=1795765126902922 age= 558ms rtt=29ms
+t= 118.0 as=   1.369 extrap=   1.563 dE=  194.0ms anchor=1795765126902922 age=1560ms rtt=23ms
+t= 119.0 as=   2.380 extrap=   2.567 dE=  186.6ms anchor=1795765126902922 age=2563ms rtt=25ms
+
+===== BENCH RESULTS =====
+samples N=119
+extrapolated vs AppleScript: mean=549.5ms std=11778.0ms max|d|=90296.0ms
+naive elapsedTime vs AS:     mean=-16013.7ms std=15532.4ms max|d|=59469.0ms
+AppleScript RTT: mean=24.8ms max=129.8ms
+
+per-anchor bias (extrapolated - AS):
+  anchor 0: N=  0 mean=     nanms std=   nanms max|d|=     nanms
+  anchor 1795765006878599: N= 41 mean= -2123.0ms std=   0.8ms max|d|=  2124.4ms
+  anchor 1795765051631578: N=  1 mean=   838.5ms std=   0.0ms max|d|=   838.5ms
+  anchor 1795765052861189: N=  1 mean=   603.4ms std=   0.0ms max|d|=   603.4ms
+  anchor 1795765054030174: N= 28 mean=  -542.8ms std=   1.0ms max|d|=   544.4ms
+  anchor 1795765081642568: N= 32 mean=  5831.6ms std=21807.7ms max|d|= 90296.0ms
+  anchor 1795765114021158: N=  9 mean= -2130.3ms std=  20.8ms max|d|=  2163.6ms
+  anchor 1795765123366704: N=  3 mean=  -125.5ms std=   0.8ms max|d|=   126.6ms
+  anchor 1795765125672789: N=  1 mean= -1457.1ms std=   0.0ms max|d|=  1457.1ms
+  anchor 1795765126902922: N=  3 mean=   195.3ms std=   7.7ms max|d|=   205.3ms
+
+steady-state (anchor_age>=1.5s): N=107 mean=679.2ms std=12409.4ms max|d|=90296.0ms

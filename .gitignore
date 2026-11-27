@@ -7,3 +7,4 @@ dist/
 build/
 spikes/**/vendor/
 *.log
+!spikes/**/logs/*.log

@@ -12,7 +12,9 @@ macOS 原生逐字歌词应用（对标 Lyricify 4 的歌词体验）。**私有
 
 ## 2. 构建与测试
 
-> P0 阶段尚无正式工程；`spikes/` 下各子目录有自己的 README 说明运行方式（Spike 代码可丢弃）。
+> P0 阶段尚无正式工程；`spikes/` 下各子目录有自己的 README 说明运行方式（Spike 代码可丢弃）：
+> `spikes/mediaremote`（需先 `brew install cmake`、clone+构建 vendor，见其 README）、
+> `spikes/lyricsctl`（`swift run lyricsctl probe --title T --artist A`）、`spikes/karaoke`（`swift run karaoke --scene single|stress`）。
 > P1 起补充：`swift test`（核心包）、`xcodegen generate && xcodebuild ...`（App）、`lyricsctl` 用法。
 
 ## 3. 架构与边界（P1 起生效）
@@ -38,7 +40,15 @@ macOS 原生逐字歌词应用（对标 Lyricify 4 的歌词体验）。**私有
 ## 5. 踩坑清单（三次尝试提炼，持续追加）
 
 - MediaRemote 位置必须用 `elapsed + (now − timestamp) × rate`；不要把 elapsed 当实时值（尝试 3 漂移 626ms 的根因）。
-- macOS 15.4+ 第三方进程读不到 MediaRemote 正在播放信息；用 `ungive/mediaremote-adapter`（`/usr/bin/perl` 宿主）。
+- macOS 15.4+ 第三方进程读不到 MediaRemote 正在播放信息；用 `ungive/mediaremote-adapter`（`/usr/bin/perl` 宿主），stream 加 `--micros`。
+- **Spotify 写入 MR 的 (elapsed, timestamp) 配对本身不准**：每个锚点偏 −2.1s…+0.2s 不等，切歌/seek 边缘最差，
+  还会出现“elapsed 不变、timestamp 刷新”的重盖章、以及 elapsed=0 挂旧 timestamp。Spotify/Music 的位置以 AppleScript
+  `player position` 轮询为准（往返取中点，RTT≈25ms，后台也会走），MR 只用于事件/元数据/其它播放器。
+- adapter stream 在连续播放中不推送位置，只在状态变化时推送；暂停/恢复事件约晚 1s，seek 约 0.1s；首次输出约 1.5s。
+- Spotify 的 `contentItemIdentifier` 每个 diff 都变，不能作曲目键。
+- 读取子进程管道用 `availableData`，不要用 `read(upToCount:)`（会阻塞）。
+- TextRenderer 每音节时间靠 `Text(...).customAttribute(...)` 拼接传递；`Text + Text` 在 macOS 26 已弃用，P3 需准备替代。
+- 测帧时不要在主线程做截图/`cacheDisplay`（引入 40–55ms 卡顿）。
 - `NSAppleScript` 非线程安全：所有脚本调用走同一串行队列/主线程；变量名避开 `st`、`result` 等 AppleScript 保留字。
 - `NSHostingView` 托管视图必须注入环境对象；不要把含 `GeometryReader` 的 overlay 当遮罩（会导致文本空白）。
 - `String(format:)` 不要用 `%s` 传 Swift String（野指针崩溃），用 `%@`。

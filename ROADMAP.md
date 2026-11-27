@@ -21,9 +21,10 @@
 ## P0 明细
 
 - [x] 新建私有仓库 `~/Projects/JustLyric-v4`，AGENTS.md / ROADMAP.md / 验收歌单草稿
-- [ ] Spike A：`spikes/mediaremote` — macOS 26.7 上 adapter stream，Spotify / 网易云 / 浏览器的 timestamp、rate、封面
-- [ ] Spike B：`spikes/lyricsctl` — QQ QRC / 网易 YRC / 酷狗 KRC / LRCLIB 今日可用性
-- [ ] Spike C：`spikes/karaoke` — TextRenderer 一行逐字 + 假时钟，120Hz 帧时间与 CPU
+- [x] Spike A：`spikes/mediaremote` — adapter v0.8.0 可用（Spotify 元数据/封面/事件全通）。**结论：Spotify 的 MR 锚点 (elapsed, timestamp) 每次偏 −2.1s…+0.2s 不等，不能作绝对位置**；Spotify/Music 以 AppleScript 轮询为位置主源，MR 负责事件与其它播放器
+- [ ] Spike A 补测（需用户）：网易云、浏览器播放时的 MR 锚点精度
+- [x] Spike B：`spikes/lyricsctl` — 4 源今日全部可用；6 首测试歌每首都有 ≥1 个逐字源（QQ 6/6 逐字）。待办：候选需打分排序（取首条会配到旧版/翻唱）
+- [x] Spike C：`spikes/karaoke` — TextRenderer 可行：12 行场景 draw() 均值 0.52ms、p99 1.1ms，60fps 稳定，CPU ≈11%（本机屏幕仅 60Hz，120Hz 未测）。风险：`Text + Text` 在 macOS 26 已弃用
 - [ ] 用户：补全验收歌单并登记 Lyricify Mobile 表现
 
 ## 不做清单（至少到 P5 之前）

@@ -1,0 +1,6 @@
+[2026-11-27T07:02:40.544Z] mono=    0.034 diff=false keys=album,artist,bundleIdentifier,contentItemIdentifier,duration,elapsedTime,mediaType,playbackRate,playing,processIdentifier,timestamp,title,totalDiscCount,totalTrackCount,trackNumber | playing=true elapsed=42.409 title=Patient Zero
+[2026-11-27T07:02:48.230Z] mono=    7.720 diff=true keys=contentItemIdentifier,elapsedTime,playing,timestamp | playing=false elapsed=126.367 title=Patient Zero
+[2026-11-27T07:02:49.461Z] mono=    8.952 diff=true keys=contentItemIdentifier,playbackRate,timestamp | playing=false elapsed=126.367 title=Patient Zero
+[2026-11-27T07:02:52.362Z] mono=   11.853 diff=true keys=contentItemIdentifier,elapsedTime,playing,timestamp | playing=true elapsed=126.611 title=Patient Zero
+[2026-11-27T07:02:53.470Z] mono=   12.961 diff=true keys=contentItemIdentifier,playbackRate,timestamp | playing=true elapsed=126.611 title=Patient Zero
+[2026-11-27T07:02:56.308Z] mono=   15.798 diff=true keys=contentItemIdentifier,elapsedTime,timestamp | playing=true elapsed=60.000 title=Patient Zero
