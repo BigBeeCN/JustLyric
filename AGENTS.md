@@ -1,0 +1,53 @@
+# AGENTS.md — JustLyric v4 开发约定
+
+macOS 原生逐字歌词应用（对标 Lyricify 4 的歌词体验）。**私有仓库，个人使用，不公开分发。**
+路线与当前阶段见 `ROADMAP.md`；验收标准见 `docs/acceptance/验收歌单.md`。
+
+## 1. 工作方式
+
+- 只做 `ROADMAP.md` 中**当前阶段**的内容；不做清单里的东西一律不写，包括“顺手”的花样。
+- 每个阶段的出口 = 用户用验收歌单 + Lyricify Mobile 并排听歌签字。自动化测试是前置条件，不是验收。
+- 过程文档只有三份：本文件、`ROADMAP.md`、验收歌单。不要新建裁定/决策编号体系或总监文档。
+- 学到新坑：追加到本文件 §5。
+
+## 2. 构建与测试
+
+> P0 阶段尚无正式工程；`spikes/` 下各子目录有自己的 README 说明运行方式（Spike 代码可丢弃）。
+> P1 起补充：`swift test`（核心包）、`xcodegen generate && xcodebuild ...`（App）、`lyricsctl` 用法。
+
+## 3. 架构与边界（P1 起生效）
+
+- 最低 macOS 15，Swift 6 工具链；App 模块默认 MainActor，核心包严格并发。
+- `project.yml`（XcodeGen）生成 App；核心逻辑在本地 SwiftPM 包，单向依赖：
+  `App → LyricsUI / NowPlaying / LyricsSources → LyricsKit`。
+- `LyricsKit` 纯逻辑无 UI 无网络；View 不直接访问网络或播放器。
+- 单文件 ≤ 400 行；禁止上帝对象（尝试 1 的 900 行 AppModel 是反例）。
+- 时钟：单调时钟 + 锚点 (position, timestamp, rate)；渲染每帧读时钟；暂停/seek/切歌/倍速只重置锚点；
+  用代次令牌防旧歌词覆盖新歌词。
+
+## 4. 移植来源（只读，不要修改）
+
+- `~/Projects/Test/1`（LyricMac，XcodeGen+SwiftUI）：匹配启发式、艺人别名表、AM 页布局经验（`DEVELOPMENT.md §6`）。
+- `~/Projects/Test/2`（SwiftPM）：QQ QRC / 网易 eapi YRC / 酷狗 KRC 协议与解密、翻译合并、Dynamic Notch 规格。
+  注意：该目录有未提交改动，保持原样。
+- `~/Projects/Test/3`（JustLyric v1，SwiftPM）：`LyricsCore` 解析/生成 + `Fixtures/*.golden.json`、取色、填充几何。
+  其 `research/`、`reference/` 为反编译材料，只作事实参考，不复制代码。
+- 移植以模块为单位，**随测试一起搬入**；移植前核对来源许可（Lyricify-Lyrics-Helper Apache-2.0、
+  mediaremote-adapter BSD-3），在 `THIRD_PARTY_NOTICES.md` 登记。
+
+## 5. 踩坑清单（三次尝试提炼，持续追加）
+
+- MediaRemote 位置必须用 `elapsed + (now − timestamp) × rate`；不要把 elapsed 当实时值（尝试 3 漂移 626ms 的根因）。
+- macOS 15.4+ 第三方进程读不到 MediaRemote 正在播放信息；用 `ungive/mediaremote-adapter`（`/usr/bin/perl` 宿主）。
+- `NSAppleScript` 非线程安全：所有脚本调用走同一串行队列/主线程；变量名避开 `st`、`result` 等 AppleScript 保留字。
+- `NSHostingView` 托管视图必须注入环境对象；不要把含 `GeometryReader` 的 overlay 当遮罩（会导致文本空白）。
+- `String(format:)` 不要用 `%s` 传 Swift String（野指针崩溃），用 `%@`。
+- 不要在 `onHover` 里同步 `setFrame`；NSPanel 设 `sizingOptions = []`；工具窗口设 `tabbingMode = .disallowed`。
+- 不要用 PreferenceKey 把尺寸写回 `@State`（双次布局、拉伸卡顿）；会换行的歌词行不要包 `Button`。
+- **禁止发明逐字时间**：只有 LRC 时整句点亮；起点近似等差的“均匀网格”判为假逐字丢弃；不要用 `600/字数` 造时长。
+- 拉词失败不能静默保留旧内容；每个源的结果（命中/无结果/报错/淘汰原因）必须可见。
+- “全部 LRCLIB 兜底”不算通过：逐字命中率是第一指标（尝试 2 的假验收教训）。
+- 调用头文件里没有的 API 前先查文档（曾虚构 `CAGradientLayer.ditheringAmount`）；CA 渐变 `locations` 必须单调递增。
+- QQ QRC 用的是**非标准 DES 变体**（含 `0xfffffff0` 掩码），CommonCrypto 3DES 解不出来；网易 eapi 为大写 hex；
+  酷狗 KRC 词元组是 3 段 `<rel,dur,0>`。
+- Spotify OAuth 回调必须用 `127.0.0.1`，`localhost` 自 2025-04 起不被接受。
