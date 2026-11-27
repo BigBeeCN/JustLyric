@@ -214,6 +214,12 @@ case "probe":
                 case .lrclib: out = try await probeLRCLIB(top)
                 }
                 printProbeRow(src, out)
+                if let dir = args.opt("dump"), let raw = out.raw {
+                    let name = "\(q.title)_\(q.artistString)_\(src.rawValue).txt"
+                        .replacingOccurrences(of: "/", with: "-")
+                    try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+                    try? raw.write(toFile: dir + "/" + name, atomically: true, encoding: .utf8)
+                }
             } catch {
                 printProbeRow(src, ProbeOutcome(status: "error:\(error)",
                                               candidateDesc: describe(top)))
