@@ -24,7 +24,7 @@ public struct AmbientBackground: View {
                     colors: Self.nine(from: colors))
             }
             .blur(radius: 90)
-            .overlay(Color.black.opacity(0.42))
+            .overlay(Color.black.opacity(0.28))
             .animation(.easeInOut(duration: 1.0), value: colors)
         } else {
             Color(white: 0.10)

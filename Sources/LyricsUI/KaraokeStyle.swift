@@ -13,7 +13,7 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
     public var translationOpacity: Double = 0.55
 
     // MARK: Fill
-    public var dimOpacity: Double = 0.38    // unsung glyphs
+    public var dimOpacity: Double = 0.55    // unsung glyphs (active line)
     public var sungOpacity: Double = 1.0
     public var featherPt: Double = 5        // soft edge width (pt)
 
@@ -26,8 +26,8 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
     public var glowMinDurationMs: Double = 1000
 
     // MARK: Non-active lines
-    public var inactiveOpacity: Double = 0.30
-    public var inactiveBlurPerLine: Double = 0.8   // px blur per distance step
+    public var inactiveOpacity: Double = 0.32
+    public var inactiveBlurPerLine: Double = 1.2   // px blur per distance step
     public var maxBlur: Double = 6
 
     // MARK: Scroll
