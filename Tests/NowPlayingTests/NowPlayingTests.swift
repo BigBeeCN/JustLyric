@@ -70,6 +70,24 @@ struct AnchorSanitizerTests {
         #expect(next?.position == 11.2)
     }
 
+    /// NetEase (2026-11-29 live stream): pause emits elapsed E with rate 0;
+    /// resume re-emits the SAME E with a fresh timestamp, playing=true, rate 1.
+    /// That is a real anchor, not a rebadge — rejecting it froze the lyrics.
+    @Test func resumeWithUnchangedElapsedIsAccepted() {
+        var s = AnchorSanitizer()
+        _ = s.evaluate(snap(elapsed: 103.080687, anchorHost: 100, recv: 100,
+                            playing: false, rate: 0))
+        let resume = s.evaluate(snap(elapsed: 103.080687, anchorHost: 108.4,
+                                     recv: 108.5))
+        #expect(resume != nil)
+        #expect(resume?.playing == true)
+        #expect(abs((resume?.host ?? 0) - 108.4) < 0.001)
+        // A rebadge *after* the resume (still playing) is still suppressed.
+        let rebadge = s.evaluate(snap(elapsed: 103.080687, anchorHost: 109.2,
+                                      recv: 109.3))
+        #expect(rebadge == nil)
+    }
+
     @Test func staleElapsedZeroUsesReceiveTime() {
         var s = AnchorSanitizer()
         _ = s.evaluate(snap(elapsed: 10, anchorHost: 100, recv: 100))

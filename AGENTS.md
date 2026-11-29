@@ -49,6 +49,7 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - **Spotify 写入 MR 的 (elapsed, timestamp) 配对本身不准**：每个锚点偏 −2.1s…+0.2s 不等，切歌/seek 边缘最差，
   还会出现“elapsed 不变、timestamp 刷新”的重盖章、以及 elapsed=0 挂旧 timestamp。Spotify/Music 的位置以 AppleScript
   `player position` 轮询为准（往返取中点，RTT≈25ms，后台也会走），MR 只用于事件/元数据/其它播放器。
+- 防“重盖章”规则只能在**上一锚点也在播放**时生效：网易云恢复播放会重发暂停时的同一 elapsed + 新 timestamp，这是真锚点（误判后歌词冻结在暂停处）。
 - adapter stream 在连续播放中不推送位置，只在状态变化时推送；暂停/恢复事件约晚 1s，seek 约 0.1s；首次输出约 1.5s。
 - Spotify 的 `contentItemIdentifier` 每个 diff 都变，不能作曲目键。
 - 读取子进程管道用 `availableData`，不要用 `read(upToCount:)`（会阻塞）。
