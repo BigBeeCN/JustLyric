@@ -3,11 +3,12 @@ import LyricsKit
 import NowPlaying
 import LyricsUI
 
-/// Main window: header, centered line list, optional right-side debug HUD.
-/// A TimelineView probe reads the playback clock every frame and pushes the
-/// active line index into `activeIndex`; the list only depends on that state.
-/// Lyrics fetch is wired via NowPlayingService.onTrackChange in the App —
-/// never by this view — so it runs with the window closed or reopened.
+/// Main window (P3c-1): AM-style adaptive layout — wide windows get a
+/// left panel (artwork/title/menu/progress/transport/volume) beside the
+/// lyric column; narrow windows get a compact top-left header and
+/// full-width lyrics. The split is computed from the window size in
+/// `body` (no PreferenceKey→@State feedback). Lyrics fetch is wired via
+/// NowPlayingService.onTrackChange in the App — never by this view.
 struct ContentView: View {
     @Environment(AppState.self) private var appState
     @Environment(NowPlayingService.self) private var service
@@ -18,113 +19,151 @@ struct ContentView: View {
     @State private var palette = PaletteExtractor.fallback
     /// A/B for frame stats (P3b §8): background on/off.
     @AppStorage("ui.ambientBackground") private var ambientOn = true
+    /// Bottom-right translation toggle (P3c-1).
+    @AppStorage("ui.showTranslation") private var showTranslation = true
 
     var body: some View {
-        ZStack {
-            AmbientBackground(colors: palette, enabled: ambientOn)
-                .ignoresSafeArea()
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    header
-                        .padding(.top, 30)
-                        .padding(.horizontal, 28)
-                    lyricsBody
+        GeometryReader { geo in
+            let w = Double(geo.size.width)
+            let wide = MainLayout.isWide(windowWidth: w)
+            ZStack {
+                AmbientBackground(colors: palette, enabled: ambientOn)
+                    .ignoresSafeArea()
+                HStack(spacing: 0) {
+                    if wide {
+                        LeftPanelView(
+                            service: service, session: session,
+                            appState: appState,
+                            showTranslation: $showTranslation,
+                            width: MainLayout.leftPanelWidth(
+                                windowWidth: w),
+                            height: geo.size.height)
+                            .frame(width: MainLayout.leftPanelWidth(
+                                windowWidth: w))
+                            .transition(.move(edge: .leading)
+                                .combined(with: .opacity))
+                        lyricsColumn(
+                            columnWidth: MainLayout.lyricColumnWidth(
+                                windowWidth: w))
+                    } else {
+                        VStack(spacing: 0) {
+                            compactHeader
+                            lyricsColumn(
+                                columnWidth: MainLayout.lyricColumnWidth(
+                                    windowWidth: w))
+                        }
+                    }
+                    if appState.showHUD {
+                        Divider()
+                        DebugHUD(service: service, session: session,
+                                 stats: stats)
+                    }
                 }
-                .frame(maxWidth: .infinity)
-
-                if appState.showHUD {
-                    Divider()
-                    DebugHUD(service: service, session: session,
-                             stats: stats)
-                }
+                // The wide⇄narrow switch animates; per-frame lyric work
+                // is unaffected (only `wide` changes on a real crossing).
+                .animation(.spring(response: 0.45, dampingFraction: 0.85),
+                           value: wide)
             }
         }
         .preferredColorScheme(.dark)
-        .background(WindowResolver { appState.mainWindow = $0 })
+        .background(WindowResolver {
+            guard let w = $0 else { appState.mainWindow = nil; return }
+            // The main window must never join a tab group (window
+            // restoration once produced two "JustLyric" tabs), and a
+            // restored second scene window is closed outright — the
+            // app supports exactly one main window.
+            w.tabbingMode = .disallowed
+            if let existing = appState.mainWindow, existing != w {
+                w.close()
+                return
+            }
+            appState.mainWindow = w
+        })
         .onChange(of: service.artwork.image) { _, img in
             palette = PaletteExtractor.colors(from: img)
         }
     }
 
-    private var header: some View {
-        VStack(spacing: 3) {
-            HStack(spacing: 10) {
-                artworkThumb
-                if let t = service.track {
-                    Text(t.title).font(.headline).layoutPriority(1)
-                    Text("—").foregroundStyle(.secondary)
-                    Text(t.artist).font(.subheadline).foregroundStyle(.secondary)
-                    Text("· \(service.diagnostics.activePlayerName ?? t.playerBundleID)")
-                        .font(.caption).foregroundStyle(.tertiary)
-                } else {
-                    Text("Nothing playing")
-                        .font(.subheadline).foregroundStyle(.secondary)
+    // MARK: - Lyric column
+
+    /// The lyric list plus the bottom-right translation toggle.
+    private func lyricsColumn(columnWidth: Double) -> some View {
+        lyricsBody(fontScale: MainLayout.fontScale(
+            base: styleStore.style.fontSize,
+            columnWidth: columnWidth))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomTrailing) {
+                if case .loaded = session.state {
+                    translationToggle
+                        .padding(22)
                 }
             }
-            .lineLimit(1)
-            HStack(spacing: 8) {
-                sourceButton
-                if session.trackOffsetMs != 0 {
-                    Text("偏移 \(session.trackOffsetMs > 0 ? "+" : "")\(session.trackOffsetMs)ms")
-                        .font(.caption).foregroundStyle(.tertiary)
-                }
-                ForEach(session.warnings, id: \.self) { w in
-                    Text(w).font(.caption).foregroundStyle(.yellow)
-                }
-            }
-            .lineLimit(1)
-        }
     }
 
-    /// Small rounded artwork thumbnail (hidden while nothing fetched —
-    /// a gap reads better than a placeholder icon).
+    /// Round `character.bubble` toggle — hides translation subrows and
+    /// re-measures heights once via the existing cache.
+    private var translationToggle: some View {
+        Button { showTranslation.toggle() } label: {
+            Image(systemName: "character.bubble")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(
+                    showTranslation ? 1 : 0.45))
+                .frame(width: 30, height: 30)
+                .background(.white.opacity(
+                    showTranslation ? 0.18 : 0.08), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(showTranslation ? "隐藏译文" : "显示译文")
+    }
+
+    // MARK: - Narrow-mode compact header
+
+    /// 44 pt artwork + title/artist + "…" button, top-left.
+    private var compactHeader: some View {
+        HStack(spacing: 10) {
+            artworkThumb(size: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(service.track?.title ?? "")
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                Text(service.track?.artist ?? "")
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            TrackMenuButton(session: session, appState: appState,
+                            showTranslation: $showTranslation)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+    }
+
     @ViewBuilder
-    private var artworkThumb: some View {
+    private func artworkThumb(size: CGFloat) -> some View {
         if let img = service.artwork.image {
             Image(nsImage: img)
                 .resizable().aspectRatio(contentMode: .fill)
-                .frame(width: 40, height: 40)
+                .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .shadow(radius: 3, y: 1)
+        } else {
+            RoundedRectangle(cornerRadius: 7)
+                .fill(.white.opacity(0.08))
+                .frame(width: size, height: size)
+                .overlay {
+                    Image(systemName: "music.note")
+                        .font(.system(size: size * 0.4))
+                        .foregroundStyle(.white.opacity(0.3))
+                }
         }
     }
 
-    /// "来源：QQ 音乐 · 逐字 ▾" + 缓存/手动/provisional badges — opens the
-    /// source popover (also via ⌘L).
-    private var sourceButton: some View {
-        Button {
-            appState.showSourcePopover = true
-        } label: {
-            HStack(spacing: 4) {
-                if let src = session.chosenSource,
-                   case .loaded(let doc) = session.state {
-                    Text("来源：\(src.displayName) · \(doc.syncLevel.display)")
-                } else {
-                    Text("歌词来源")
-                }
-                if session.isProvisional {
-                    Text("provisional").foregroundStyle(.yellow)
-                }
-                if session.isCacheHit {
-                    Text("缓存").foregroundStyle(.blue)
-                }
-                if session.isManual {
-                    Text("手动").foregroundStyle(.orange)
-                }
-                Text("▾").foregroundStyle(.tertiary)
-            }
-            .font(.caption).foregroundStyle(.tertiary)
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: Binding(
-            get: { appState.showSourcePopover },
-            set: { appState.showSourcePopover = $0 })) {
-            SourcePopover(session: session)
-        }
-    }
+    // MARK: - Lyrics body
 
     @ViewBuilder
-    private var lyricsBody: some View {
+    private func lyricsBody(fontScale: Double) -> some View {
         switch session.state {
         case .idle:
             Spacer()
@@ -140,6 +179,12 @@ struct ContentView: View {
                 liveCheck: {
                     appState.mainWindow?.occlusionState
                         .contains(.visible) ?? true
+                },
+                fontScale: fontScale,
+                showTranslation: showTranslation,
+                onSeekLine: { line in
+                    appState.control?.seek(
+                        toDisplayedMs: Double(line.startMs))
                 })
             .id(doc)
         case .instrumental:
@@ -167,7 +212,7 @@ struct ContentView: View {
 
 }
 
-private extension SyncLevel {
+extension SyncLevel {
     var display: String {
         switch self {
         case .syllable: "逐字"

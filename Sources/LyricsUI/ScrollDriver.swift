@@ -104,6 +104,44 @@ public final class ScrollDriver {
         return Double(abs(i - a)) * style.staggerMs / 1000
     }
 
+    /// Whether the current shift change may use the per-row cascade.
+    /// True ONLY after a forward line advance (activeIndex +1 during
+    /// playback) — every other shift cause (seek, resize, doc change,
+    /// manual resume, re-measure) moves all rows with one spring:
+    /// staggered delays on a non-forward move let lagging rows overlap
+    /// rows that already moved.
+    public private(set) var cascade = false
+    /// After a layout change the height cache re-measures over a few
+    /// frames; a coincident forward advance inside that window would
+    /// cascade a LARGE re-anchor shift (rows cross each other), so the
+    /// cascade stays suppressed briefly.
+    private var cascadeSuppressedUntil = Date.distantPast
+    /// Suppression window after a layout change/remeasure (tests may
+    /// shorten it).
+    var cascadeSuppressSec: TimeInterval = 0.5
+
+    private func suppressCascade() {
+        cascade = false
+        cascadeSuppressedUntil = Date() + cascadeSuppressSec
+    }
+
+    /// Row animation delay for the current shift change.
+    public func rowDelay(for i: Int, style: KaraokeStyle) -> Double {
+        cascade ? cascadeDelay(for: i, style: style) : 0
+    }
+
+    /// Font/width/translation changed ⇒ measured heights are stale.
+    /// Re-measure from scratch (one pass) and drop the cascade so the
+    /// re-anchor moves every row together.
+    public func noteLayoutChange() {
+        suppressCascade()
+        heights.reset()
+    }
+
+    /// A row re-measured mid-layout — kills the cascade so the
+    /// correction pass moves all rows together.
+    public func noteRemeasure() { suppressCascade() }
+
     // MARK: - Per-frame update (writes only on change)
 
     public func update(positionMs: Double, rows: [ScrollRow],
@@ -114,6 +152,12 @@ public final class ScrollDriver {
         // letting everything scroll out of view.
         if newActive == nil, let last = lines.indices.last,
            pos >= lines.last!.startMs { newActive = last }
+        // The per-row cascade is valid only for a forward +1 advance;
+        // seeks, track changes, first anchors and gap-anchor shifts
+        // move all rows together.
+        let forwardAdvance = activeIndex != nil
+            && newActive == activeIndex! + 1
+            && Date() >= cascadeSuppressedUntil
         if newActive != activeIndex { activeIndex = newActive }
         var next: Int?
         if let a = newActive, a + 1 < lines.count { next = a + 1 }
@@ -133,13 +177,17 @@ public final class ScrollDriver {
         if anchor == nil, let a = newActive {
             anchor = rows.firstIndex { $0.lineIndex == a }
         }
-        if anchor != anchorRow { anchorRow = anchor }
+        if anchor != anchorRow {
+            anchorRow = anchor
+            cascade = forwardAdvance
+        }
     }
 
     // MARK: - Manual scroll
 
     public func wheel(deltaY: CGFloat, viewportH: CGFloat,
                       style: KaraokeStyle) {
+        suppressCascade()
         if !paused {
             paused = true
             frozenFollow = followShift(
@@ -158,6 +206,7 @@ public final class ScrollDriver {
         paused = false
         frozenFollow = 0
         manualDelta = 0          // animates via the row .animation
+        suppressCascade()
     }
 
     public func reset() {
@@ -165,6 +214,7 @@ public final class ScrollDriver {
         anchorRow = nil
         paused = false; manualDelta = 0; frozenFollow = 0
         lastWheel = .distantPast
+        suppressCascade()
         heights.reset()
     }
 }

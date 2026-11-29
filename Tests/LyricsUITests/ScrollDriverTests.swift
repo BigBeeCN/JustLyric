@@ -64,6 +64,70 @@ struct ScrollDriverTests {
         #expect(d.cascadeDelay(for: 0, style: style) == 0.06)
     }
 
+    /// The staggered cascade is allowed ONLY for a forward +1 line
+    /// advance; seeks (backward or forward jumps), the first anchor,
+    /// layout re-measures, wheel scrolls and resets all move every
+    /// row together (P3c-1 round 2 — staggered non-forward moves
+    /// overlapped rows).
+    @Test func cascadeOnlyOnForwardAdvance() {
+        let d = ScrollDriver(), lines = doc()
+        // Shorten the post-layout suppression window so the test can
+        // exercise forward advances right after a layout change.
+        d.cascadeSuppressSec = 0.001
+        let rows = ScrollDriver.rows(from: lines)
+        var style = KaraokeStyle(); style.staggerMs = 30
+
+        d.update(positionMs: 1000, rows: rows, lines: lines)   // first anchor
+        #expect(!d.cascade)
+        #expect(d.rowDelay(for: 0, style: style) == 0)
+
+        d.update(positionMs: 5000, rows: rows, lines: lines)   // +1 advance
+        #expect(d.cascade)
+        #expect(d.rowDelay(for: 0, style: style) == 0.03)      // 1 above anchor
+        #expect(d.rowDelay(for: 1, style: style) == 0)
+
+        d.update(positionMs: 2000, rows: rows, lines: lines)   // backward seek
+        #expect(!d.cascade)
+        #expect(d.rowDelay(for: 3, style: style) == 0)
+
+        d.update(positionMs: 13000, rows: rows, lines: lines)  // forward jump +3
+        #expect(!d.cascade)
+
+        d.update(positionMs: 9000, rows: rows, lines: lines)   // back to 2
+        Thread.sleep(forTimeInterval: 0.01)                    // window passed
+        d.update(positionMs: 13000, rows: rows, lines: lines)  // +1 → cascade
+        #expect(d.cascade)
+        d.noteLayoutChange()                                   // font/width/toggle
+        #expect(!d.cascade)
+
+        // An advance inside the suppression window does NOT cascade.
+        d.update(positionMs: 9000, rows: rows, lines: lines)
+        d.noteLayoutChange()
+        d.update(positionMs: 13000, rows: rows, lines: lines)
+        #expect(!d.cascade)
+
+        Thread.sleep(forTimeInterval: 0.01)
+        d.update(positionMs: 9000, rows: rows, lines: lines)
+        d.update(positionMs: 13000, rows: rows, lines: lines)  // +1 → cascade
+        #expect(d.cascade)
+        d.wheel(deltaY: 40, viewportH: 600, style: style)      // manual scroll
+        #expect(!d.cascade)
+
+        let d2 = ScrollDriver()
+        d2.update(positionMs: 1000, rows: rows, lines: lines)
+        d2.update(positionMs: 5000, rows: rows, lines: lines)
+        #expect(d2.cascade)
+        d2.noteRemeasure()                                     // row re-measured
+        #expect(!d2.cascade)
+
+        let d3 = ScrollDriver()
+        d3.update(positionMs: 1000, rows: rows, lines: lines)
+        d3.update(positionMs: 5000, rows: rows, lines: lines)
+        #expect(d3.cascade)
+        d3.reset()                                             // doc change
+        #expect(!d3.cascade)
+    }
+
     @Test func wheelPausesThenResumesFollow() {
         let d = ScrollDriver(), lines = doc()
         var style = KaraokeStyle()

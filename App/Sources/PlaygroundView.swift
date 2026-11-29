@@ -67,6 +67,7 @@ struct PlaygroundView: View {
             StylePanel(styleStore: styleStore, statsText: $statsText)
         }
         .background(Color(white: 0.07).ignoresSafeArea())
+        .background(WindowResolver { $0?.tabbingMode = .disallowed })
         .preferredColorScheme(.dark)
         .onChange(of: fixture) { _, f in
             doc = f.doc()

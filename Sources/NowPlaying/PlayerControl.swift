@@ -56,6 +56,40 @@ public enum PlayerControlLogic {
         case .previous: return "previous"
         }
     }
+
+    /// Player-side seek target: the per-song lyric offset lives on top
+    /// of the player position, so reaching *displayed* ms D means the
+    /// player must sit at D − offset.
+    public static func seekTargetMs(displayedMs: Double,
+                                    offsetMs: Double) -> Double {
+        max(0, displayedMs - offsetMs)
+    }
+
+    /// JXA `player:seek:<seconds>` verb.
+    public static func jxaSeekVerb(targetMs: Double) -> String {
+        "seek:\(targetMs / 1000)"
+    }
+
+    /// Adapter `seek <microseconds>` argument.
+    public static func adapterSeekMicros(targetMs: Double) -> Int {
+        Int(targetMs * 1000)
+    }
+
+    /// JXA `player:setvolume:<0-100>` verb.
+    public static func jxaVolumeVerb(_ v: Int) -> String {
+        "setvolume:\(v)"
+    }
+
+    /// The volume row only exists for AppleScript players (the JXA
+    /// helper reads/writes `sound volume`); other players control their
+    /// own volume and MediaRemote exposes none.
+    public static func volumeSupported(mode: ArbitrationMode,
+                                       activeBundleID: String?) -> Bool {
+        guard let b = targetBundle(mode: mode,
+                                   activeBundleID: activeBundleID)
+        else { return false }
+        return AppleScriptBridge.supportedPlayers.contains(b)
+    }
 }
 
 /// Sends transport commands to the active player. Commands take the
@@ -87,5 +121,51 @@ public final class PlayerControl {
             break
         }
         service.requestImmediatePoll()
+    }
+
+    /// Seek to *displayed* position ms (the coordinate lyric rows and
+    /// the progress bar live in) — the track offset is subtracted so the
+    /// player lands where the line sits. Spotify/Music via JXA
+    /// `playerPosition`, everything else via the adapter's
+    /// `seek <microseconds>`; in connectRemote mode the claimant is
+    /// driven like the other commands. The next position sample is
+    /// flagged a discontinuity so the clock hard-rebases.
+    public func seek(toDisplayedMs ms: Double) {
+        let target = PlayerControlLogic.seekTargetMs(
+            displayedMs: ms, offsetMs: service.trackOffsetMs)
+        switch PlayerControlLogic.route(mode: service.arbitrationMode,
+                                        activeBundleID: service
+                                            .activeBundleID) {
+        case .appleScript(let bundle):
+            let verb = PlayerControlLogic.jxaSeekVerb(targetMs: target)
+            let bridge = service.bridge
+            Task { _ = await bridge.command(bundleID: bundle,
+                                            verb: verb) }
+        case .mediaRemote:
+            AdapterSend.seek(
+                microseconds: PlayerControlLogic.adapterSeekMicros(
+                    targetMs: target),
+                paths: service.adapterPaths)
+        case .none:
+            return
+        }
+        service.pendingDiscontinuity = true
+        service.requestImmediatePoll()
+    }
+
+    /// Set the player's `sound volume` (0–100) — AppleScript players
+    /// only; no-op for anything else.
+    public func setVolume(_ v: Int) {
+        guard PlayerControlLogic.volumeSupported(
+            mode: service.arbitrationMode,
+            activeBundleID: service.activeBundleID),
+              let b = PlayerControlLogic.targetBundle(
+                mode: service.arbitrationMode,
+                activeBundleID: service.activeBundleID)
+        else { return }
+        let verb = PlayerControlLogic.jxaVolumeVerb(
+            min(100, max(0, v)))
+        let bridge = service.bridge
+        Task { _ = await bridge.command(bundleID: b, verb: verb) }
     }
 }

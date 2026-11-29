@@ -31,6 +31,7 @@ extension NowPlayingService {
         if let u = s.artworkUrl {
             artwork.noteURL(u, trackGeneration: trackGeneration)
         }
+        if let v = s.volume { volume = v }
         // Diagnostic: MR extrapolated position vs AS truth.
         if let snap = snapshot, let mp = snap.position(atHost: s.host) {
             diagnostics.mrMinusASMs = (mp - s.position) * 1000

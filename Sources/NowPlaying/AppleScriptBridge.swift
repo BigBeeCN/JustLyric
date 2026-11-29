@@ -17,11 +17,13 @@ public struct ASSample: Sendable, Hashable {
     public var durationMs: Int?
     public var trackID: String?
     public var artworkUrl: String?
+    /// Application `sound volume` (0–100) — Spotify/Music only.
+    public var volume: Int?
 
     public init(position: Double, host: Double, rtt: Double, aeRTT: Double,
                 midBias: Double, playing: Bool, title: String?, artist: String?,
                 album: String?, durationMs: Int?, trackID: String?,
-                artworkUrl: String? = nil) {
+                artworkUrl: String? = nil, volume: Int? = nil) {
         self.position = position
         self.host = host
         self.rtt = rtt
@@ -35,6 +37,7 @@ public struct ASSample: Sendable, Hashable {
         self.durationMs = durationMs
         self.trackID = trackID
         self.artworkUrl = artworkUrl
+        self.volume = volume
     }
 }
 
@@ -241,7 +244,8 @@ public final class AppleScriptBridge: @unchecked Sendable {
             playing: playing,
             title: str("name"), artist: str("artist"), album: str("album"),
             durationMs: durMs, trackID: str("id"),
-            artworkUrl: str("artwork"))
+            artworkUrl: str("artwork"),
+            volume: dict["volume"] as? Int)
     }
 
     private func onTimeout() {

@@ -1,6 +1,7 @@
 // aplayer.jxa — persistent Apple-Event position helper.
 // Protocol: one command per line on stdin ("spotify" | "music" for a
 // sample; "spotify:playpause" | "spotify:next" | "spotify:previous" |
+// "spotify:seek:<seconds>" | "spotify:setvolume:<0-100>" |
 // "music:<verb>" for a transport control), one JSON line per reply on
 // stdout (console.log goes to stderr).
 // t0 is taken right before the Apple Events, t1 right after, so the
@@ -41,19 +42,31 @@ function run(cmd) {
   r.state = app.playerState();
   try { r.pos = app.playerPosition(); } catch (e) { r.pos = 0; }
   r.t1 = $.NSDate.date.timeIntervalSince1970;
+  // Application volume (0–100) — read AFTER t1 so it stays out of the
+  // position bracket.
+  try { r.volume = app.soundVolume(); } catch (e) {}
   return r;
 }
 
 // "<player>:<verb>" transport control — replies {ok:bool} (no sample).
+// Verbs may carry an argument ("seek:12.5", "setvolume:75").
 // Never touches a player that isn't running.
 function control(player, verb) {
   var appName = player === "music" ? "Music" : "Spotify";
   var app = Application(appName);
   if (!app.running()) { return { ok: false }; }
+  var arg = null;
+  var c = verb.indexOf(":");
+  if (c > 0) { arg = verb.substring(c + 1); verb = verb.substring(0, c); }
   if (verb === "playpause") { app.playpause(); }
   else if (verb === "next") { app.nextTrack(); }
   else if (verb === "previous") { app.previousTrack(); }
-  else { return { ok: false }; }
+  else if (verb === "seek" && arg !== null) {
+    app.playerPosition = Number(arg);       // seconds, both players
+  } else if (verb === "setvolume" && arg !== null) {
+    var v = Math.round(Number(arg));
+    app.soundVolume = Math.max(0, Math.min(100, v));
+  } else { return { ok: false }; }
   return { ok: true };
 }
 

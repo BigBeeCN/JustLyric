@@ -43,7 +43,7 @@ struct TextInterpolationTests {
                 Syllable(text: "hello ", startMs: 0, durationMs: 500),
                 Syllable(text: "world", startMs: 500, durationMs: 500),
             ])
-        let timings = try #require(renderedSlices(karaokeText(line)))
+        let timings = renderedSlices(karaokeText(line))
         // Every slice must carry the attribute (not just survive as runs).
         let attrs = timings.compactMap { $0 }
         #expect(attrs.count == timings.count && !timings.isEmpty)

@@ -48,6 +48,9 @@ public final class NowPlayingService {
     /// Per-song lyric timing offset (ms) — persisted via track_offsets,
     /// mirrored here by LyricsSession and applied to `position`.
     public var trackOffsetMs: Double = 0
+    /// The target player's `sound volume` (0–100) — refreshed with each
+    /// AppleScript sample; nil for non-AS players.
+    public internal(set) var volume: Int?
     /// Fired on every trackGeneration bump — the App wires lyrics fetch here
     /// so fetches are not view-driven (work with the window closed).
     public var onTrackChange: (@MainActor (TrackRef?, Int) -> Void)?
@@ -68,7 +71,9 @@ public final class NowPlayingService {
     var snapshot: MRSnapshot?              // last stream emit (diagnostics)
     var mrTable: [String: MRSnapshot] = [:]  // latest snapshot per bundle
     var mrNowPlaying: String?             // bundle MR currently reports
-    var activeBundleID: String?
+    /// The bundle the clock follows — exposed for UI (volume row shows
+    /// only for AppleScript players).
+    public internal(set) var activeBundleID: String?
     private var pollTask: Task<Void, Never>?
     private var eventTask: Task<Void, Never>?
     private var lastASPollHost = 0.0

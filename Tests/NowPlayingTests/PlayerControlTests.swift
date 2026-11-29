@@ -55,4 +55,58 @@ struct PlayerControlTests {
         #expect(PlayerControlLogic.jxaVerb(.next) == "next")
         #expect(PlayerControlLogic.jxaVerb(.previous) == "previous")
     }
+
+    // MARK: - Seek
+
+    /// The lyric offset rides on top of the player position, so a seek
+    /// to *displayed* time must subtract it from the player target.
+    @Test func seekTargetSubtractsOffset() {
+        #expect(PlayerControlLogic.seekTargetMs(
+            displayedMs: 60_000, offsetMs: 250) == 59_750)
+        #expect(PlayerControlLogic.seekTargetMs(
+            displayedMs: 60_000, offsetMs: -300) == 60_300)
+        // Never negative even with a large positive offset.
+        #expect(PlayerControlLogic.seekTargetMs(
+            displayedMs: 100, offsetMs: 500) == 0)
+    }
+
+    @Test func seekVerbs() {
+        #expect(PlayerControlLogic.jxaSeekVerb(targetMs: 12_500)
+            == "seek:12.5")
+        #expect(PlayerControlLogic.adapterSeekMicros(targetMs: 12_500)
+            == 12_500_000)
+    }
+
+    /// Seek routes through the same channel table as transport —
+    /// claimant in connectRemote, AS for Spotify/Music, adapter else.
+    @Test func seekRouting() {
+        #expect(PlayerControlLogic.route(
+            mode: .connectRemote(from: spotify),
+            activeBundleID: chrome) == .appleScript(spotify))
+        #expect(PlayerControlLogic.route(
+            mode: .normal, activeBundleID: chrome) == .mediaRemote)
+    }
+
+    // MARK: - Volume
+
+    @Test func volumeSupportedOnlyForASPlayers() {
+        #expect(PlayerControlLogic.volumeSupported(
+            mode: .normal, activeBundleID: spotify))
+        #expect(PlayerControlLogic.volumeSupported(
+            mode: .normal, activeBundleID: music))
+        #expect(!PlayerControlLogic.volumeSupported(
+            mode: .normal, activeBundleID: chrome))
+        #expect(!PlayerControlLogic.volumeSupported(
+            mode: .normal, activeBundleID: nil))
+        // Remote mode: the claimant decides.
+        #expect(PlayerControlLogic.volumeSupported(
+            mode: .connectRemote(from: spotify), activeBundleID: chrome))
+        #expect(!PlayerControlLogic.volumeSupported(
+            mode: .connectRemote(from: chrome),
+            activeBundleID: spotify))
+    }
+
+    @Test func volumeVerb() {
+        #expect(PlayerControlLogic.jxaVolumeVerb(75) == "setvolume:75")
+    }
 }

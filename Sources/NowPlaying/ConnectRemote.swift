@@ -97,6 +97,7 @@ extension NowPlayingService {
         lastASBundle = bundle
         lastASPlaying = s.playing
         if let id = s.trackID { lastASTrackID = id }
+        if let v = s.volume { volume = v }
         if changed { remoteRefreshDue = true }
     }
 }

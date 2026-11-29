@@ -23,21 +23,52 @@ public struct LyricsScrollView: View {
     /// A closed WindowGroup scene keeps its view graph alive and
     /// animating, so surfaces must suspend per-frame work explicitly.
     public var liveCheck: (() -> Bool)?
+    /// Rendered-size multiplier — lyric font =
+    /// `style.fontSize × fontScale` (main window auto-sizes by column
+    /// width); translation and bg-vocal scales apply on top.
+    public var fontScale: Double = 1
+    /// false ⇒ translation rows are not rendered (P3c-1 toggle).
+    public var showTranslation = true
+    /// Called with a line when its row is clicked — click-to-seek.
+    public var onSeekLine: ((LyricLine) -> Void)?
 
     @State private var driver = ScrollDriver()
     @State private var wheelMonitor: Any?
 
     public init(lines: [LyricLine], positionMs: @escaping () -> Double,
                 style: KaraokeStyle, stats: FrameStats? = nil,
-                liveCheck: (() -> Bool)? = nil) {
+                liveCheck: (() -> Bool)? = nil,
+                fontScale: Double = 1, showTranslation: Bool = true,
+                onSeekLine: ((LyricLine) -> Void)? = nil) {
         self.lines = lines
         self.positionMs = positionMs
         self.style = style
         self.stats = stats
         self.liveCheck = liveCheck
+        self.fontScale = fontScale
+        self.showTranslation = showTranslation
+        self.onSeekLine = onSeekLine
     }
 
     private var rows: [ScrollRow] { ScrollDriver.rows(from: lines) }
+
+    /// Triggers height re-measure when anything that affects row
+    /// heights changes (font scale, translation visibility, column
+    /// width for wrapping).
+    private func layoutKey(width: CGFloat) -> String {
+        "\(fontScale)-\(showTranslation)-\(Int(width))"
+    }
+
+    /// Rough single-row height used until the first measurement after
+    /// a layout change — lyric line + translation if shown.
+    private var estimatedRowHeight: CGFloat {
+        var h = style.fontSize * fontScale * 1.4
+        if showTranslation {
+            h += style.fontSize * fontScale * style.translationScale
+                * 1.4 + 4
+        }
+        return h
+    }
 
     public var body: some View {
         GeometryReader { geo in
@@ -61,6 +92,14 @@ public struct LyricsScrollView: View {
             .onAppear { startWheelMonitor(viewportH: geo.size.height) }
             .onDisappear { stopWheelMonitor() }
             .onChange(of: lines.map(\.startMs)) { _, _ in driver.reset() }
+            // Font scale / translation / column width change ⇒ every
+            // row's measured height is stale. Re-measure once and
+            // disable the cascade so the re-anchor shifts all rows
+            // together (staggered corrections overlap rows).
+            .onChange(of: layoutKey(width: geo.size.width)) { _, _ in
+                driver.heights.fallback = estimatedRowHeight
+                driver.noteLayoutChange()
+            }
         }
         .clipped()
         // Fade applies to the VIEWPORT, in fixed points. It used to sit on
@@ -111,13 +150,14 @@ public struct LyricsScrollView: View {
         }
         .frame(height: 28)
         .onGeometryChange(for: CGFloat.self) { $0.size.height }
-            action: { driver.heights.update(r, $0) }
+            action: { h in
+                driver.heights.update(r, h)
+                driver.noteRemeasure()
+            }
         .offset(y: driver.displayedShift(
             viewportH: viewportH, style: style))
-        .animation(
-            style.spring.delay(driver.cascadeDelay(for: r, style: style)),
-            value: driver.displayedShift(
-                viewportH: viewportH, style: style))
+        .animation(shiftAnimation(for: r), value: driver.displayedShift(
+            viewportH: viewportH, style: style))
     }
 
     private func dots(_ s: InterludeTiming.State?) -> some View {
@@ -143,40 +183,58 @@ public struct LyricsScrollView: View {
         if line.text.isEmpty {
             Color.clear.frame(height: 18)   // instrumental gap spacer
                 .onGeometryChange(for: CGFloat.self) { $0.size.height }
-                    action: { driver.heights.update(r, $0) }
+                    action: { h in
+                        driver.heights.update(r, h)
+                        driver.noteRemeasure()
+                    }
                 .offset(y: driver.displayedShift(
                     viewportH: viewportH, style: style))
         } else {
-            VStack(alignment: .leading, spacing: 4) {
-                lyricText(r, lineIndex: i, line)
-                if let tr = line.translation, !tr.isEmpty {
-                    Text(tr)
-                        .font(.system(size: style.fontSize
-                                      * style.translationScale))
-                        .foregroundStyle(.white.opacity(
-                            r == driver.anchorRow
-                                ? style.translationOpacity
-                                : style.translationOpacity * 0.6))
+            SeekableRow {
+                VStack(alignment: .leading, spacing: 4) {
+                    lyricText(r, lineIndex: i, line)
+                    if showTranslation,
+                       let tr = line.translation, !tr.isEmpty {
+                        Text(tr)
+                            .font(.system(size: style.fontSize * fontScale
+                                          * style.translationScale))
+                            .foregroundStyle(.white.opacity(
+                                r == driver.anchorRow
+                                    ? style.translationOpacity
+                                    : style.translationOpacity * 0.6))
+                    }
                 }
-            }
+            } onTap: { onSeekLine?(line) }
             .blur(radius: blur(for: r))
             .opacity(opacity(for: r, line: line))
             .onGeometryChange(for: CGFloat.self) { $0.size.height }
-                action: { driver.heights.update(r, $0) }
+                action: { h in
+                driver.heights.update(r, h)
+                driver.noteRemeasure()
+            }
             .offset(y: driver.displayedShift(
                 viewportH: viewportH, style: style))
-            .animation(
-                style.spring.delay(driver.cascadeDelay(for: r,
-                                                       style: style)),
-                value: driver.displayedShift(
-                    viewportH: viewportH, style: style))
+            .animation(shiftAnimation(for: r), value: driver.displayedShift(
+                viewportH: viewportH, style: style))
         }
+    }
+
+    /// The spring+cascade is used ONLY for a forward line advance
+    /// (`driver.cascade`). Every other shift — seek, resize, font/
+    /// translation re-measure, doc change, manual-scroll resume —
+    /// snaps instantly (`nil`): an animated re-anchor whose per-row
+    /// targets stream in over several layout passes lets rows cross
+    /// each other mid-flight (P3c-1 round-2 overlap fix).
+    private func shiftAnimation(for r: Int) -> Animation? {
+        driver.cascade
+            ? style.spring.delay(driver.rowDelay(for: r, style: style))
+            : nil
     }
 
     @ViewBuilder
     private func lyricText(_ r: Int, lineIndex i: Int,
                            _ line: LyricLine) -> some View {
-        let size = style.fontSize
+        let size = style.fontSize * fontScale
             * (line.isBackgroundVocal ? style.bgVocalScale : 1)
         let font = Font.system(size: size, weight: style.weight)
         if driver.live, i == driver.activeIndex || i == driver.leadInIndex {
@@ -243,5 +301,31 @@ public struct LyricsScrollView: View {
     private func stopWheelMonitor() {
         if let m = wheelMonitor { NSEvent.removeMonitor(m) }
         wheelMonitor = nil
+    }
+}
+
+/// A lyric row with the AM hover plate (white 0.08, radius 10, inset
+/// −8 v / −12 h) and click-to-seek. Owns its hover state — one @State
+/// per row.
+private struct SeekableRow<Content: View>: View {
+    @ViewBuilder var content: Content
+    var onTap: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background {
+                if hovering {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(.white.opacity(0.08))
+                        .padding(.vertical, -8)
+                        .padding(.horizontal, -12)
+                }
+            }
+            .onHover { hovering = $0 }
+            .onTapGesture { onTap() }
+            .animation(.easeOut(duration: 0.15), value: hovering)
     }
 }

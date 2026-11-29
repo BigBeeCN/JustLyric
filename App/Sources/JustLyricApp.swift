@@ -5,12 +5,16 @@ import LyricsUI
 
 @Observable
 final class AppState {
-    var showHUD = true
-    /// Drives the "歌词来源" popover (header button or ⌘L).
+    /// Debug HUD is hidden by default (P3c-1); ⌘⇧D still toggles.
+    var showHUD = false
+    /// Drives the "歌词来源" popover ("…" menu or ⌘L).
     var showSourcePopover = false
     /// Resolved by ContentView's WindowResolver — drives the lyric
     /// surface's occlusion suspension.
     weak var mainWindow: NSWindow?
+    /// Shared transport/seek/volume control — created in App.init and
+    /// reused by the left panel and the island.
+    var control: PlayerControl?
 }
 
 /// Resolves the hosting NSWindow once on appear — used to suspend the
@@ -142,6 +146,8 @@ struct JustLyricApp: App {
         // service and installs the menu bar item. Captures the @State
         // storage, not `self` (escaping closures can't capture a
         // mutating struct).
+        let control = PlayerControl(service: service)
+        appState.control = control
         let surfaces = surfaces
         let styleStore = styleStore, appState = appState
         let hotkeys = hotkeys, delegate = appDelegate
@@ -159,7 +165,6 @@ struct JustLyricApp: App {
                 styleStore: styleStore)
             desk.install()
             delegate.desktop = desk
-            let control = PlayerControl(service: service)
             let isl = IslandPanelController(
                 service: service, session: session, settings: surfaces,
                 styleStore: styleStore, control: control,
