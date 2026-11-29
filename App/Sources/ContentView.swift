@@ -12,8 +12,9 @@ struct ContentView: View {
     @Environment(AppState.self) private var appState
     @Environment(NowPlayingService.self) private var service
     @Environment(LyricsSession.self) private var session
+    @Environment(KaraokeStyleStore.self) private var styleStore
 
-    @State private var activeIndex: Int?
+    @State private var stats = FrameStats()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -26,12 +27,11 @@ struct ContentView: View {
 
             if appState.showHUD {
                 Divider()
-                DebugHUD(service: service, session: session)
+                DebugHUD(service: service, session: session, stats: stats)
             }
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .onChange(of: service.trackGeneration) { _, _ in activeIndex = nil }
     }
 
     private var header: some View {
@@ -107,14 +107,11 @@ struct ContentView: View {
             Text("Loading lyrics…").foregroundStyle(.secondary)
             Spacer()
         case .loaded(let doc):
-            TimelineView(.animation) { _ in
-                let idx = currentIndex(in: doc)
-                Color.clear
-                    .frame(width: 0, height: 0)
-                    .onChange(of: idx) { _, new in activeIndex = new }
-                    .onAppear { activeIndex = idx }
-            }
-            LyricsLinesView(lines: doc.lines, activeIndex: activeIndex)
+            LyricsScrollView(
+                lines: doc.lines,
+                positionMs: { service.position * 1000 },
+                style: styleStore.style, stats: stats)
+            .id(doc)
         case .instrumental:
             Spacer()
             Text("纯音乐").foregroundStyle(.secondary)
@@ -138,11 +135,6 @@ struct ContentView: View {
         }
     }
 
-    private func currentIndex(in doc: LyricsDocument) -> Int? {
-        let posSec = service.clock.position(atHost: HostClock.now())
-            + service.trackOffsetMs / 1000.0
-        return LineLocator.index(at: Int((posSec * 1000).rounded()), in: doc.lines)
-    }
 }
 
 private extension SyncLevel {

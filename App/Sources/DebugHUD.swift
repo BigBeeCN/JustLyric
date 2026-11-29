@@ -2,12 +2,14 @@ import SwiftUI
 import NowPlaying
 import LyricsKit
 import LyricsSources
+import LyricsUI
 
 /// Debug side panel: player, clock source, adapter health, fetch diagnostics.
 /// Toggled with ⌘⇧D; sits beside the lyrics, never overlaid on them.
 struct DebugHUD: View {
     var service: NowPlayingService
     var session: LyricsSession
+    var stats: FrameStats?
 
     var body: some View {
         ScrollView {
@@ -43,6 +45,15 @@ struct DebugHUD: View {
                 row("quality", qualityText)
                 row("offset", "\(session.trackOffsetMs) ms"
                     + (session.trackOffsetMs != 0 ? " (saved)" : ""))
+                if let stats {
+                    // 1 Hz poll — stats are intentionally not observable.
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let _ = stats.refresh(
+                            refreshHz: DisplayMetrics.refreshHz)
+                        row("frames", String(format: "%.0fHz ",
+                                DisplayMetrics.refreshHz) + stats.hudLine)
+                    }
+                }
 
                 HStack(spacing: 8) {
                     Button("−50ms") { session.bumpOffset(-50) }

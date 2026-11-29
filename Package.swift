@@ -38,5 +38,6 @@ let package = Package(
         .testTarget(name: "NowPlayingTests", dependencies: ["NowPlaying"]),
         .testTarget(name: "LyricsSourcesTests", dependencies: ["LyricsSources"]),
         .testTarget(name: "LyricsStoreTests", dependencies: ["LyricsStore"]),
+        .testTarget(name: "LyricsUITests", dependencies: ["LyricsUI"]),
     ]
 )

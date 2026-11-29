@@ -1,0 +1,192 @@
+import Foundation
+import LyricsKit
+
+/// Synthetic fixture documents for the Playground (⌘⇧P) — all text
+/// invented, no real lyrics (P3a §3). Build via `doc(kind:)`.
+public enum PlaygroundFixture: String, CaseIterable, Sendable {
+    case enWordLevel, cjkWordLevel, wrapped, rap, lineLevelOnly,
+         longNotes, translated
+
+    public var title: String {
+        switch self {
+        case .enWordLevel: "English word-level"
+        case .cjkWordLevel: "CJK word-level"
+        case .wrapped: "Wrapped long line"
+        case .rap: "Fast rap"
+        case .lineLevelOnly: "Line-level only"
+        case .longNotes: "Long held notes (glow)"
+        case .translated: "Mixed + translations"
+        }
+    }
+
+    /// Build a line from (word, durationMs) pairs; spaces are
+    /// duration-0 separators inheriting the neighbor state.
+    static func line(start: Int, words: [(String, Int)],
+                     gapAfterMs: Int = 300,
+                     translation: String? = nil) -> LyricLine {
+        var syls: [Syllable] = []
+        var t = start
+        for (w, d) in words {
+            syls.append(Syllable(text: w, startMs: t, durationMs: d))
+            t += d
+            syls.append(Syllable(text: " ", startMs: t, durationMs: 0))
+        }
+        if !syls.isEmpty { syls.removeLast() }
+        let text = words.map(\.0).joined(separator: " ")
+        return LyricLine(startMs: start, durationMs: t - start,
+                         text: text, syllables: syls,
+                         translation: translation)
+    }
+
+    static func plainLines(start: Int, _ texts: [String],
+                           dur: Int = 3500, gap: Int = 600) -> [LyricLine] {
+        var t = start, out: [LyricLine] = []
+        for s in texts {
+            out.append(LyricLine(startMs: t, durationMs: dur, text: s))
+            t += dur + gap
+        }
+        return out
+    }
+
+    public func doc() -> LyricsDocument {
+        var t = 2000
+        // Re-time the line to start at `t` (lines below are authored
+        // with start 0 so only relative word timing matters).
+        func next(_ l: LyricLine, gap: Int = 500) -> LyricLine {
+            let delta = t - l.startMs
+            var nl = l
+            nl.startMs += delta
+            nl.syllables = nl.syllables.map {
+                var s = $0; s.startMs += delta; return s }
+            t = nl.endMs + gap
+            return nl
+        }
+        switch self {
+        case .enWordLevel:
+            let lines = [
+                Self.line(start: t, words: [
+                    ("midnight", 480), ("city", 320), ("lights", 600),
+                    ("are", 200), ("fading", 700), ("slow", 900)]),
+                Self.line(start: 0, words: [
+                    ("we", 220), ("keep", 340), ("driving", 560),
+                    ("through", 280), ("the", 160), ("static", 800)]),
+                Self.line(start: 0, words: [
+                    ("your", 300), ("voice", 450), ("a", 120),
+                    ("signal", 520), ("in", 180), ("the", 150),
+                    ("noise", 950)]),
+                Self.line(start: 0, words: [
+                    ("hold", 500), ("the", 200), ("line", 1200)]),
+                Self.line(start: 0, words: [
+                    ("midnight", 480), ("city", 320), ("lights", 600),
+                    ("are", 200), ("coming", 650), ("home", 1000)]),
+            ]
+            var built: [LyricLine] = []
+            for l in lines { built.append(next(l)) }
+            return LyricsDocument(lines: built, syncLevel: .syllable)
+        case .cjkWordLevel:
+            func cjk(_ chars: [(String, Int)], start: Int) -> LyricLine {
+                var syls: [Syllable] = [], tt = start
+                for (c, d) in chars {
+                    syls.append(Syllable(text: c, startMs: tt, durationMs: d))
+                    tt += d
+                }
+                return LyricLine(startMs: start, durationMs: tt - start,
+                                 text: chars.map(\.0).joined(),
+                                 syllables: syls)
+            }
+            let built = [
+                cjk([("夜", 400), ("色", 400), ("降", 300), ("临", 500),
+                     ("在", 300), ("街", 400), ("角", 800)], start: t),
+                cjk([("灯", 350), ("火", 350), ("依", 400), ("旧", 450),
+                     ("为", 300), ("谁", 400), ("亮", 900)], start: 0),
+                cjk([("风", 500), ("吹", 450), ("散", 400), ("了", 300),
+                     ("昨", 450), ("天", 1000)], start: 0),
+                cjk([("心", 400), ("跳", 400), ("慢", 500), ("慢", 500),
+                     ("回", 600), ("响", 1100)], start: 0),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .wrapped:
+            let built = [
+                Self.line(start: t, words: [
+                    ("short", 300), ("line", 500)]),
+                Self.line(start: 0, words: [
+                    ("this", 320), ("is", 160), ("a", 120), ("very", 300),
+                    ("long", 380), ("synthetic", 420), ("lyric", 360),
+                    ("line", 340), ("that", 200), ("keeps", 300),
+                    ("going", 400), ("and", 180), ("going", 400),
+                    ("and", 180), ("wraps", 420), ("across", 380),
+                    ("three", 400), ("visual", 400), ("lines", 900)]),
+                Self.line(start: 0, words: [
+                    ("then", 280), ("back", 340), ("to", 180),
+                    ("short", 350), ("again", 700)]),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .rap:
+            var words: [(String, Int)] = []
+            let w = ["run", "it", "back", "to", "the", "top", "never",
+                     "let", "the", "momentum", "drop", "keep", "it",
+                     "moving", "nonstop"]
+            for (i, s) in w.enumerated() {
+                words.append((s, i == w.count - 1 ? 220 : 120))
+            }
+            let built = [
+                Self.line(start: t, words: words),
+                Self.line(start: 0, words: [
+                    ("slower", 500), ("line", 600), ("after", 350),
+                    ("that", 250), ("burst", 800)]),
+                Self.line(start: 0, words: [
+                    ("and", 160), ("one", 200), ("more", 240),
+                    ("quick", 140), ("fire", 160), ("round", 180),
+                    ("before", 200), ("the", 140), ("calm", 700)]),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .lineLevelOnly:
+            return LyricsDocument(
+                lines: Self.plainLines(start: t, [
+                    "Every line lights as a whole",
+                    "no invented word timing here",
+                    "just a short fade at the start",
+                    "the honest way for LRC lyrics",
+                    "and the last one lingers on",
+                ]), syncLevel: .line)
+        case .longNotes:
+            let built = [
+                Self.line(start: t, words: [
+                    ("hold", 2500), ("this", 300), ("note", 1800)]),
+                Self.line(start: 0, words: [
+                    ("breathe", 300), ("in", 2200), ("breathe", 400),
+                    ("out", 1500)]),
+                Self.line(start: 0, words: [
+                    ("quick", 150), ("quick", 150), ("then", 200),
+                    ("staaay", 3200)]),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .translated:
+            let built = [
+                Self.line(start: t, words: [
+                    ("walking", 400), ("through", 250), ("the", 150),
+                    ("neon", 500), ("rain", 900)],
+                          translation: "走过霓虹雨中"),
+                Self.line(start: 0, words: [
+                    ("every", 300), ("drop", 250), ("a", 120),
+                    ("tiny", 350), ("mirror", 800)],
+                          translation: "每一滴都是小镜子"),
+                Self.line(start: 0, words: [
+                    ("still", 400), ("I", 150), ("find", 400),
+                    ("my", 200), ("way", 1200)],
+                          translation: "我依然找到方向"),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        }
+    }
+}

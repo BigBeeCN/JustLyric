@@ -81,6 +81,7 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - 未签名二进制里跑 `NSAppleScript` 会在 TCC 授权弹窗上**永久卡死**（tccd 里 responsible 是宿主进程）。改用常驻
   `osascript -l JavaScript` 助手读 stdin 命令/写 stdout JSON（`console.log` 走 stderr），脚本内用
   `t0/t1` 包住 Apple Event 取中点：往返 ~33ms、偏差 ~±5ms；若用进程启停当时间戳会早 ~100ms。
+- JXA 里 ObjC 的数值属性会桥接成**字符串**（`NSData.length` 是 `"0"`）：比较前先 `Number(...)`，否则助手读到 EOF 也不退出，父进程异常退出后空转 100% CPU。
 - `DispatchSource` 信号源必须持有引用：局部变量一出作用域即释放=取消，SIGINT 处理器永远不触发。
 - 子进程退出不自动级联：适配器 perl/osascript 助手需要 `SIGTERM→等待→SIGKILL` 的同步 terminate，
   在 `applicationWillTerminate` / 信号处理器里同步调用，否则 App/CLI 退出后留孤儿进程。

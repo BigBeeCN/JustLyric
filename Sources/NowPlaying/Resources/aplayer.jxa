@@ -44,7 +44,9 @@ function run(cmd) {
 var leftover = "";
 while (true) {
   var chunk = stdin.availableData;          // blocks; 0 bytes at EOF
-  if (chunk.length === 0) break;
+  // NSData.length bridges to JXA as a STRING ("0"), so === 0 never
+  // matched and an orphaned helper spun at 100% CPU after its parent died.
+  if (Number(chunk.length) === 0) break;
   leftover += $.NSString.alloc
     .initWithDataEncoding(chunk, $.NSUTF8StringEncoding).js;
   var i;

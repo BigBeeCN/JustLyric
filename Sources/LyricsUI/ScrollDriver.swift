@@ -1,0 +1,122 @@
+import SwiftUI
+import LyricsKit
+
+/// Measured-height cache — geometry writes land here (never in @State,
+/// AGENTS pitfall). Observable so exactly one layout pass follows each
+/// real size change (doc load / window resize); writes are change-guarded.
+@Observable
+public final class HeightsCache {
+    public private(set) var heights: [Int: CGFloat] = [:]
+    public private(set) var version = 0
+    /// Estimated row height before first measurement.
+    public var fallback: CGFloat = 44
+
+    public func update(_ i: Int, _ h: CGFloat) {
+        if heights[i] != h { heights[i] = h; version += 1 }
+    }
+    public func reset() { heights = [:]; version += 1 }
+
+    public func top(of i: Int, spacing: CGFloat) -> CGFloat {
+        var y: CGFloat = 0
+        for j in 0..<i { y += (heights[j] ?? fallback) + spacing }
+        return y
+    }
+    public func height(of i: Int) -> CGFloat { heights[i] ?? fallback }
+}
+
+/// Drives the AM-style list: active/next-line indices, manual-scroll
+/// pause/resume, cascade delays. @Observable but all writes are
+/// change-guarded so dependents invalidate only on real changes.
+@Observable
+public final class ScrollDriver {
+    public private(set) var activeIndex: Int?
+    public private(set) var nextIndex: Int?
+    /// Index of a line in its ~300 ms lead-in (renders live too).
+    public private(set) var leadInIndex: Int?
+    public static let leadInMs: Double = 300
+
+    // Manual scroll
+    public private(set) var paused = false
+    public private(set) var manualDelta: CGFloat = 0
+    private var frozenFollow: CGFloat = 0
+    private var lastWheel = Date.distantPast
+
+    let heights = HeightsCache()
+
+    // MARK: - Index / shift math (pure where possible)
+
+    /// Current anchor shift: all rows share this target offset; per-row
+    /// animation delay creates the cascade. `pad` is the VStack's leading
+    /// padding (viewportH/2) — part of each row's natural top.
+    func followShift(viewportH: CGFloat, style: KaraokeStyle) -> CGFloat {
+        let pad = viewportH / 2
+        guard let i = activeIndex else {
+            return viewportH * style.activeAnchor - pad }
+        return viewportH * style.activeAnchor - pad
+            - heights.top(of: i, spacing: style.lineSpacing)
+            - heights.height(of: i) / 2
+    }
+
+    public func displayedShift(viewportH: CGFloat,
+                               style: KaraokeStyle) -> CGFloat {
+        (paused ? frozenFollow : followShift(
+            viewportH: viewportH, style: style)) + manualDelta
+    }
+
+    /// Cascade delay for row i vs the active row (AM ripple).
+    public func cascadeDelay(for i: Int, style: KaraokeStyle) -> Double {
+        guard let a = activeIndex else { return 0 }
+        return Double(abs(i - a)) * style.staggerMs / 1000
+    }
+
+    // MARK: - Per-frame update (writes only on change)
+
+    public func update(positionMs: Double, lines: [LyricLine]) {
+        let pos = Int(positionMs.rounded())
+        var newActive = LineLocator.index(at: pos, in: lines)
+        // Past the doc end, keep the last line anchored instead of
+        // letting everything scroll out of view.
+        if newActive == nil, let last = lines.indices.last,
+           pos >= lines.last!.startMs { newActive = last }
+        if newActive != activeIndex { activeIndex = newActive }
+        var next: Int?
+        if let a = newActive, a + 1 < lines.count { next = a + 1 }
+        else if newActive == nil {
+            next = lines.indices.first { lines[$0].endMs > pos } }
+        if next != nextIndex { nextIndex = next }
+        let lead: Int? = next.flatMap {
+            Double(lines[$0].startMs) - positionMs <= Self.leadInMs ? $0 : nil }
+        if lead != leadInIndex { leadInIndex = lead }
+    }
+
+    // MARK: - Manual scroll
+
+    public func wheel(deltaY: CGFloat, viewportH: CGFloat,
+                      style: KaraokeStyle) {
+        if !paused {
+            paused = true
+            frozenFollow = followShift(
+                viewportH: viewportH, style: style) + manualDelta
+            manualDelta = 0
+        }
+        manualDelta += deltaY
+        lastWheel = Date()
+    }
+
+    /// Resume follow once the wheel has been quiet for manualPauseSec.
+    public func maybeResume(style: KaraokeStyle) {
+        guard paused,
+              Date().timeIntervalSince(lastWheel) > style.manualPauseSec,
+              manualDelta != 0 || frozenFollow != 0 else { return }
+        paused = false
+        frozenFollow = 0
+        manualDelta = 0          // animates via the row .animation
+    }
+
+    public func reset() {
+        activeIndex = nil; nextIndex = nil; leadInIndex = nil
+        paused = false; manualDelta = 0; frozenFollow = 0
+        lastWheel = .distantPast
+        heights.reset()
+    }
+}

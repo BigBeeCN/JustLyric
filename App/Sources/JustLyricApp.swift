@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import NowPlaying
+import LyricsUI
 
 @Observable
 final class AppState {
@@ -25,6 +26,8 @@ struct JustLyricApp: App {
     @State private var service = NowPlayingService(
         adapterPaths: AdapterPaths.inAppBundle())
     @State private var session = LyricsSession()
+    @State private var styleStore = KaraokeStyleStore()
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         WindowGroup("JustLyric", id: "main") {
@@ -32,12 +35,15 @@ struct JustLyricApp: App {
                 .environment(appState)
                 .environment(service)
                 .environment(session)
+                .environment(styleStore)
                 .frame(minWidth: 700, minHeight: 480)
                 .onAppear {
                     appDelegate.shutdown = { service.shutdownNow() }
                     service.start()
                 }
         }
+        .defaultSize(width: 900, height: 512)
+        .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .sidebar) {
                 Toggle("Debug HUD", isOn: $appState.showHUD)
@@ -47,8 +53,19 @@ struct JustLyricApp: App {
                     appState.showSourcePopover = true
                 }
                 .keyboardShortcut("l", modifiers: .command)
+                Button("Lyrics Playground") {
+                    openWindow(id: "playground")
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
             }
         }
+
+        Window("Lyrics Playground", id: "playground") {
+            PlaygroundView()
+                .environment(styleStore)
+                .frame(minWidth: 900, minHeight: 520)
+        }
+        .windowResizability(.contentMinSize)
     }
 
     init() {
