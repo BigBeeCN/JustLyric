@@ -186,7 +186,7 @@ struct IslandView: View {
                     positionMs: { service.position * 1000 },
                     font: lyricFont, style: styleStore.style,
                     color: .white, live: service.playing,
-                    updateInterval: 1.0 / 20)
+                    updateInterval: 1.0 / 30)
             } else {
                 Text(lyricText).font(lyricFont)
                     .foregroundStyle(.white).lineLimit(1)
@@ -217,7 +217,7 @@ struct IslandView: View {
                     font: .system(size: 17, weight: .semibold),
                     style: styleStore.style, color: .white,
                     live: service.playing,
-                    updateInterval: 1.0 / 20)
+                    updateInterval: 1.0 / 30)
                     .lineLimit(1)
                     .contentShape(Rectangle())
                     .onTapGesture { reopen() }

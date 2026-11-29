@@ -89,7 +89,7 @@ struct DesktopLyricView: View {
                 line: line,
                 positionMs: { service.position * 1000 },
                 font: font, style: styleStore.style, color: .white,
-                live: service.playing, updateInterval: 1.0 / 20)
+                live: service.playing, updateInterval: 1.0 / 60)
             .shadow(color: .black.opacity(0.75), radius: 2)
             .shadow(color: .black.opacity(0.5), radius: 9)
             .id(line.startMs)
