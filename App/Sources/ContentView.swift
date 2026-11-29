@@ -40,6 +40,7 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .background(WindowResolver { appState.mainWindow = $0 })
         .onChange(of: service.artwork.image) { _, img in
             palette = PaletteExtractor.colors(from: img)
         }
@@ -135,7 +136,11 @@ struct ContentView: View {
             LyricsScrollView(
                 lines: doc.lines,
                 positionMs: { service.position * 1000 },
-                style: styleStore.style, stats: stats)
+                style: styleStore.style, stats: stats,
+                liveCheck: {
+                    appState.mainWindow?.occlusionState
+                        .contains(.visible) ?? true
+                })
             .id(doc)
         case .instrumental:
             Spacer()

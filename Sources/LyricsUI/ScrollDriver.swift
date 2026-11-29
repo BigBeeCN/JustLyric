@@ -47,6 +47,10 @@ public final class ScrollDriver {
     /// Row currently at the anchor — a gap row during a ≥4 s interlude,
     /// else the active line's row.
     public private(set) var anchorRow: Int?
+    /// False ⇒ rows render statically, no TimelineViews — set from the
+    /// window's occlusion state so a closed window stops all per-frame
+    /// work (the scene graph survives window close).
+    public var live = true
     public static let leadInMs: Double = 300
 
     /// Interleave gap rows before lines whose preceding silence is

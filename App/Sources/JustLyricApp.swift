@@ -8,11 +8,51 @@ final class AppState {
     var showHUD = true
     /// Drives the "歌词来源" popover (header button or ⌘L).
     var showSourcePopover = false
+    /// Resolved by ContentView's WindowResolver — drives the lyric
+    /// surface's occlusion suspension.
+    weak var mainWindow: NSWindow?
+}
+
+/// Resolves the hosting NSWindow once on appear — used to suspend the
+/// karaoke TimelineViews while the window is closed/occluded.
+struct WindowResolver: NSViewRepresentable {
+    let onResolve: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        DispatchQueue.main.async { onResolve(v.window) }
+        return v
+    }
+    func updateNSView(_ v: NSView, context: Context) {
+        DispatchQueue.main.async { onResolve(v.window) }
+    }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Set by JustLyricApp on init.
+    /// Wired by ContentView.onAppear (the adaptor delegate exists only
+    /// after launch has begun); the launch hook retries one runloop
+    /// tick so either ordering works.
     var shutdown: (() -> Void)?
+    var onLaunch: (() -> Void)?
+    /// Retains the status-item controller — NSStatusItem is removed
+    /// from the bar when its owner deallocates, and an uninstalled
+    /// @State write does not retain.
+    var menuBar: MenuBarController?
+    private var launched = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        tryLaunch()
+        DispatchQueue.main.async { [weak self] in self?.tryLaunch() }
+    }
+
+    private func tryLaunch() {
+        guard !launched, let onLaunch else { return }
+        launched = true
+        onLaunch()
+    }
+
+    /// Surfaces (menu bar lyrics) keep working with the window closed.
+    func applicationShouldTerminateAfterLastWindowClosed(
+        _ sender: NSApplication) -> Bool { false }
 
     func applicationWillTerminate(_ notification: Notification) {
         shutdown?()
@@ -27,6 +67,8 @@ struct JustLyricApp: App {
         adapterPaths: AdapterPaths.inAppBundle())
     @State private var session = LyricsSession()
     @State private var styleStore = KaraokeStyleStore()
+    @State private var surfaces = SurfaceSettings()
+    @State private var hotkeys = GlobalHotkeys()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
@@ -38,8 +80,10 @@ struct JustLyricApp: App {
                 .environment(styleStore)
                 .frame(minWidth: 700, minHeight: 480)
                 .onAppear {
-                    appDelegate.shutdown = { service.shutdownNow() }
-                    service.start()
+                    Self.pendingReopen = {
+                        openWindow(id: "main")
+                        NSApp.activate()
+                    }
                 }
         }
         .defaultSize(width: 900, height: 512)
@@ -82,5 +126,41 @@ struct JustLyricApp: App {
         }
         session.trackChanged(service.track,
                              serviceGeneration: service.trackGeneration)
+
+        // Surfaces must exist even if the main window never opens
+        // (e.g. restored-closed state): wire launch hooks NOW — the
+        // adaptor delegate is live by the time init() runs — so
+        // applicationDidFinishLaunching deterministically starts the
+        // service and installs the menu bar item. Captures the @State
+        // storage, not `self` (escaping closures can't capture a
+        // mutating struct).
+        let surfaces = surfaces
+        let styleStore = styleStore, appState = appState
+        let hotkeys = hotkeys, delegate = appDelegate
+        appDelegate.onLaunch = {
+            service.start()
+            guard delegate.menuBar == nil else { return }
+            let ctl = MenuBarController(
+                service: service, session: session, settings: surfaces,
+                styleStore: styleStore, appState: appState,
+                reopen: { Self.pendingReopen?() })
+            ctl.install()
+            delegate.menuBar = ctl
+            hotkeys.register { slot in
+                switch slot {
+                case .menuBar: surfaces.menuBarOn.toggle()
+                case .desktop: surfaces.desktopOn.toggle()
+                case .island: surfaces.islandOn.toggle()
+                }
+            }
+        }
+        appDelegate.shutdown = {
+            hotkeys.unregister()
+            service.shutdownNow()
+        }
     }
+
+    /// Filled by ContentView.onAppear — the earliest point the
+    /// openWindow environment action is available.
+    static var pendingReopen: (() -> Void)?
 }

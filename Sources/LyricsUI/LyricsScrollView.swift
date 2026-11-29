@@ -18,16 +18,23 @@ public struct LyricsScrollView: View {
     public var positionMs: () -> Double
     public var style: KaraokeStyle
     public var stats: FrameStats?
+    /// Optional live check (window occlusion) — polled by driveLoop
+    /// into `driver.live`; false ⇒ static render, no TimelineViews.
+    /// A closed WindowGroup scene keeps its view graph alive and
+    /// animating, so surfaces must suspend per-frame work explicitly.
+    public var liveCheck: (() -> Bool)?
 
     @State private var driver = ScrollDriver()
     @State private var wheelMonitor: Any?
 
     public init(lines: [LyricLine], positionMs: @escaping () -> Double,
-                style: KaraokeStyle, stats: FrameStats? = nil) {
+                style: KaraokeStyle, stats: FrameStats? = nil,
+                liveCheck: (() -> Bool)? = nil) {
         self.lines = lines
         self.positionMs = positionMs
         self.style = style
         self.stats = stats
+        self.liveCheck = liveCheck
     }
 
     private var rows: [ScrollRow] { ScrollDriver.rows(from: lines) }
@@ -90,7 +97,7 @@ public struct LyricsScrollView: View {
     private func gapRow(_ r: Int, _ row: ScrollRow,
                         viewportH: CGFloat) -> some View {
         Group {
-            if driver.anchorRow == r {
+            if driver.live, driver.anchorRow == r {
                 TimelineView(.animation) { _ in
                     let _ = stats?.tick()
                     dots(InterludeTiming.state(
@@ -172,7 +179,7 @@ public struct LyricsScrollView: View {
         let size = style.fontSize
             * (line.isBackgroundVocal ? style.bgVocalScale : 1)
         let font = Font.system(size: size, weight: style.weight)
-        if i == driver.activeIndex || i == driver.leadInIndex {
+        if driver.live, i == driver.activeIndex || i == driver.leadInIndex {
             // Live row: per-frame fill. TimelineView wraps ONLY this Text.
             TimelineView(.animation) { _ in
                 let _ = stats?.tick()
@@ -212,6 +219,9 @@ public struct LyricsScrollView: View {
     private func driveLoop() async {
         let rs = rows
         while !Task.isCancelled {
+            if let check = liveCheck, check() != driver.live {
+                driver.live = check()
+            }
             driver.update(positionMs: positionMs(), rows: rs,
                           lines: lines)
             driver.maybeResume(style: style)
