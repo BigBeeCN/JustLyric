@@ -124,9 +124,9 @@ struct LiveQQFetchTests {
         let report = await LyricsService().fetch(
             TrackQuery(title: "Shape of You", artists: ["Ed Sheeran"],
                        durationMs: 233_713))
-        guard case .hit(let doc, _, _) = report.result else {
+        guard case .hit(let h) = report.result else {
             Issue.record("expected hit, got \(report.result)"); return
         }
-        #expect(doc.lines.count >= 50)
+        #expect(h.doc.lines.count >= 50)
     }
 }

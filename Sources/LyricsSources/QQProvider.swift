@@ -4,7 +4,7 @@ import LyricsKit
 /// QQ Music lyric source: search → lyric_download.fcg → custom 3DES → zlib →
 /// QRC (word-synced). Ported from spikes/lyricsctl Providers.swift (Test/2
 /// origin; verified live 2026-11-27).
-public struct QQProvider: Sendable {
+public struct QQProvider: LyricsProvider {
     public init(http: LyricsHTTPClient = LyricsHTTPClient()) { self.http = http }
     private let http: LyricsHTTPClient
 
@@ -84,9 +84,24 @@ public struct QQProvider: Sendable {
 
     // MARK: - Fetch
 
-    /// lyric_download.fcg — returns (lyric, translation, isWordSynced).
+    // MARK: - LyricsProvider
+
+    public var source: LyricsSource { .qq }
+
+    public func fetch(_ c: LyricsSearchCandidate) async throws -> FetchedLyrics {
+        let (lyric, translation, instrumental) = try await fetchLyricText(
+            id: c.extra["id"] ?? c.id, mid: c.extra["mid"] ?? c.id)
+        if instrumental { return .instrumental }
+        guard let lyric, !lyric.isEmpty else { return .empty }
+        return .lyrics(RawLyrics(
+            format: QrcParser.looksSynced(lyric) ? .qrc : .lrc,
+            text: lyric, translation: translation))
+    }
+
+    /// lyric_download.fcg — returns (lyric, translation, instrumental).
     /// `content`/`contentts` are CDATA; QRC payloads are hex → 3DES → zlib.
-    public func fetchLyricText(id: String, mid: String) async throws -> (lyric: String?, translation: String?) {
+    /// "没有填词的纯音乐" ⇒ instrumental.
+    public func fetchLyricText(id: String, mid: String) async throws -> (lyric: String?, translation: String?, instrumental: Bool) {
         let body = "version=15&miniversion=82&lrctype=4&musicid=\(id)"
         let raw = try await http.send(
             "https://c.y.qq.com/qqmusic/fcgi-bin/lyric_download.fcg",
@@ -114,7 +129,9 @@ public struct QQProvider: Sendable {
             }
             guard let value = text, !value.isEmpty else { continue }
             if tag == "content" {
-                if value.contains("没有填词的纯音乐") { return (nil, translation) }
+                if value.contains("没有填词的纯音乐") {
+                    return (nil, translation, true)
+                }
                 lyric = value
             } else {
                 translation = value
@@ -124,7 +141,7 @@ public struct QQProvider: Sendable {
            let lrc = try await fetchViaQuery(mid: mid) {
             lyric = lrc
         }
-        return (lyric, translation)
+        return (lyric, translation, false)
     }
 
     /// fcg_query_lyric_new.fcg — LRC fallback when download gives no word sync.

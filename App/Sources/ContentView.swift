@@ -35,19 +35,32 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            if let t = service.track {
-                Text(t.title).font(.headline)
-                Text("—").foregroundStyle(.secondary)
-                Text(t.artist).font(.subheadline).foregroundStyle(.secondary)
-                Text("· \(service.diagnostics.activePlayerName ?? t.playerBundleID)")
-                    .font(.caption).foregroundStyle(.tertiary)
-            } else {
-                Text("Nothing playing")
-                    .font(.subheadline).foregroundStyle(.secondary)
+        VStack(spacing: 3) {
+            HStack(spacing: 8) {
+                if let t = service.track {
+                    Text(t.title).font(.headline)
+                    Text("—").foregroundStyle(.secondary)
+                    Text(t.artist).font(.subheadline).foregroundStyle(.secondary)
+                    Text("· \(service.diagnostics.activePlayerName ?? t.playerBundleID)")
+                        .font(.caption).foregroundStyle(.tertiary)
+                } else {
+                    Text("Nothing playing")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
+            .lineLimit(1)
+            HStack(spacing: 8) {
+                if case .loaded(let doc) = session.state,
+                   let src = session.chosenSource {
+                    Text("来源：\(src.displayName) · \(doc.syncLevel.display)")
+                        .font(.caption).foregroundStyle(.tertiary)
+                }
+                ForEach(session.warnings, id: \.self) { w in
+                    Text(w).font(.caption).foregroundStyle(.yellow)
+                }
+            }
+            .lineLimit(1)
         }
-        .lineLimit(1)
     }
 
     @ViewBuilder
@@ -68,11 +81,19 @@ struct ContentView: View {
                     .onAppear { activeIndex = idx }
             }
             LyricsLinesView(lines: doc.lines, activeIndex: activeIndex)
+        case .instrumental:
+            Spacer()
+            Text("纯音乐").foregroundStyle(.secondary)
+            Spacer()
         case .noResult(let reasons):
             Spacer()
             Text("No lyrics found").foregroundStyle(.secondary)
             if let r = reasons.first {
                 Text(r).font(.caption).foregroundStyle(.tertiary)
+            }
+            ForEach(Array(session.sourceStatusText.enumerated()),
+                    id: \.offset) { _, s in
+                Text(s).font(.caption2).foregroundStyle(.tertiary)
             }
             Spacer()
         case .failed(let err):
@@ -87,5 +108,15 @@ struct ContentView: View {
         let posSec = service.clock.position(atHost: HostClock.now())
             + service.diagnosticOffsetMs / 1000.0
         return LineLocator.index(at: Int((posSec * 1000).rounded()), in: doc.lines)
+    }
+}
+
+private extension SyncLevel {
+    var display: String {
+        switch self {
+        case .syllable: "逐字"
+        case .line: "行级"
+        case .plain: "文本"
+        }
     }
 }

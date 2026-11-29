@@ -1,0 +1,23 @@
+{
+  "_doc": "jlctl eval 输入。expect.sync: syllable|line|none|instrumental；expect.translation: true=必须有译文，false=不要求；expect.note 仅说明。条目取自验收歌单 + 已知问题回归。",
+  "tracks": [
+    {"id": "01", "title": "愛錯", "artist": "王力宏", "durationMs": 238847, "expect": {"sync": "syllable", "translation": false, "note": "繁体歌名；QQ 首候选曾是 Live 版"}},
+    {"id": "01-en", "title": "愛錯", "artist": "Wang Leehom", "durationMs": 238847, "expect": {"sync": "syllable", "translation": false, "note": "英文艺人名→别名表→王力宏"}},
+    {"id": "02", "title": "哪里都是你", "artist": "队长", "durationMs": 222695, "expect": {"sync": "syllable", "translation": false, "note": "酷狗首候选曾是降调翻唱；LRCLIB 是英文译词"}},
+    {"id": "04", "title": "花,太阳,彩虹,你", "artist": "Mai, 法老", "durationMs": 223809, "expect": {"sync": "syllable", "translation": false, "note": "说唱高密度；歌名含逗号"}},
+    {"id": "05", "title": "Shape of You", "artist": "Ed Sheeran", "durationMs": 233713, "expect": {"sync": "syllable", "translation": true}},
+    {"id": "06", "title": "Patient Zero", "artist": "Taylor Swift", "durationMs": 225868, "expect": {"sync": "syllable", "translation": true, "note": "LRCLIB 是另一版本"}},
+    {"id": "07", "title": "Self Aware", "artist": "Temper City", "durationMs": 180741, "expect": {"sync": "syllable", "translation": true, "note": "QQ 正文夹译文"}},
+    {"id": "08", "title": "nuts", "artist": "Lil Peep, rainy bear", "durationMs": 85360, "expect": {"sync": "syllable", "translation": true, "note": "必须是 rainy bear 版，不是 lil skil 版"}},
+    {"id": "09", "title": "群青", "artist": "YOASOBI", "durationMs": 248444, "expect": {"sync": "syllable", "translation": true}},
+    {"id": "10", "title": "IF YOU", "artist": "BIGBANG", "durationMs": 264216, "expect": {"sync": "syllable", "translation": true, "note": "LRCLIB 是日文版"}},
+    {"id": "11", "title": "exile (feat. Bon Iver)", "artist": "Taylor Swift, Bon Iver", "durationMs": 285634, "expect": {"sync": "syllable", "translation": true, "note": "Spotify 式 feat 歌名"}},
+    {"id": "13a", "title": "Hold On", "artist": "Justin Bieber", "durationMs": 170813, "expect": {"sync": "syllable", "translation": true}},
+    {"id": "13b", "title": "Hold On", "artist": "Fadi", "durationMs": 192888, "expect": {"sync": "syllable", "translation": true, "note": "同名不同艺人"}},
+    {"id": "20", "title": "Scarlet", "artist": "LWSIC", "durationMs": 224813, "expect": {"sync": "line", "translation": true, "note": "仅网易云有（行级+译文）"}},
+    {"id": "R1", "title": "After Hours", "artist": "The Weeknd", "durationMs": 361000, "expect": {"sync": "syllable", "translation": true, "note": "QQ 曾因双引号截断"}},
+    {"id": "R2", "title": "Blinding Lights", "artist": "The Weeknd", "durationMs": 200040, "expect": {"sync": "syllable", "translation": false}},
+    {"id": "MV", "title": "Ed Sheeran - Shape of You (Official Music Video)", "artist": "Ed Sheeran", "durationMs": 263000, "player": "com.google.Chrome", "expect": {"sync": "line", "translation": false, "note": "QQ/网易云按时长淘汰；LRCLIB 有 MV 时长（263s）的用户上传，按 MV 打轴，可接受；须显示视频提示"}},
+    {"id": "NF", "title": "Zzqx Qwvb Nonexistent", "artist": "Nobody Xkcd123", "durationMs": 200000, "expect": {"sync": "none", "translation": false, "note": "应明确未找到"}}
+  ]
+}

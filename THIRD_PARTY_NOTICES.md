@@ -16,3 +16,14 @@
 ported from `/Users/bigbee/Projects/Test/2` (LyricifyCore), which itself ports
 `Lyricify-Lyrics-Helper` (Apache-2.0). The QQ lyric decrypter is a custom 3DES
 variant (0xfffffff0 rotation mask) — CommonCrypto 3DES does not work.
+
+## Candidate matching — ported from attempt 3
+
+`Sources/LyricsSources/Matching/` (NameComparator, ArtistComparator,
+DurationComparator, LCSSimilarity, MatchLevel, MatchScorer,
+CandidateRanker, TextNormalization) is ported from
+`/Users/bigbee/Projects/Test/3` (`LyricifyMac/Sources/LyricsCore/Matching`),
+which derives from `Lyricify-Lyrics-Helper` (Apache-2.0). The original's
+OpenCC t2s phrase-level conversion is replaced by `TextNormalize.fold`
+(ICU Hant–Hans char-level); the deviation is documented in
+`TextNormalization.swift`.

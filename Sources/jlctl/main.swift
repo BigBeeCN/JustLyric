@@ -39,11 +39,18 @@ case "lyrics":
         album: opt("album"), durationMs: opt("duration-ms").flatMap(Int.init),
         showRemoved: args.contains("--show-removed"))
 
+case "eval":
+    let file = opt("file")
+        ?? ProcessInfo.processInfo.environment["JL_EVAL_FILE"]
+        ?? "Tests/Fixtures/eval/playlist.json"
+    await EvalCommand.run(file: file, jsonPath: opt("json"))
+
 default:
     print("""
     usage:
       jlctl now [--seconds N] [--adapter-dir DIR]   fused now-playing + clock
       jlctl lyrics --title T --artist A [--album X] [--duration-ms N] [--show-removed]
+      jlctl eval [file] [--json PATH]   multi-source eval over playlist.json
     """)
 }
 
@@ -138,89 +145,5 @@ private struct ServiceSnapshot {
         bias = s.diagnostics.lastMidBiasMs
             .map { String(format: "%+5.1fms", $0) } ?? "  nil "
         health = "\(s.adapterHealth)"
-    }
-}
-
-// MARK: - lyrics
-
-enum LyricsCommand {
-    static func run(title: String, artist: String,
-                    album: String?, durationMs: Int?,
-                    showRemoved: Bool = false) async {
-        let artists = artist
-            .components(separatedBy: CharacterSet(charactersIn: ",;"))
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        let query = TrackQuery(title: title, artists: artists,
-                               album: album, durationMs: durationMs)
-
-        // Search first so every candidate + score/reject reason prints.
-        let provider = QQProvider()
-        let candidates: [LyricsSearchCandidate]
-        do {
-            candidates = try await provider.search(query)
-        } catch {
-            print("FAILED search: \(error)")
-            return
-        }
-        print("search: \(candidates.count) candidates")
-        let evals = CandidateSelector.evaluate(candidates, for: query)
-        for e in evals.prefix(10) {
-            let c = e.candidate
-            switch e.outcome {
-            case .scored(let s):
-                print(String(format: "  [%2d] %@ — %@ %@",
-                             s, c.title, c.artists.joined(separator: ", "),
-                             c.durationMs.map { "(\($0)ms)" } ?? ""))
-            case .rejected(let r):
-                print("  [REJ] \(c.title) — \(c.artists.joined(separator: ", ")): \(r)")
-            }
-        }
-
-        let report = await LyricsService(provider: provider).fetch(query)
-        print("fetch \(report.elapsedMs) ms")
-        switch report.result {
-        case .hit(let doc, let c, let score):
-            print("HIT score=\(score) \(c.title) — \(c.artists.joined(separator: ", "))")
-            if let cl = report.cleaning {
-                print("cleaning: \(cl.summary)")
-                if showRemoved {
-                    for rule in ["credits", "title", "sections",
-                                 "interleave", "fakegrid"] {
-                        guard let list = cl.removed[rule],
-                              !list.isEmpty else { continue }
-                        print("  removed \(rule) (\(list.count)):")
-                        for t in list { print("    - \(t)") }
-                    }
-                } else {
-                    for (rule, ex) in cl.examples
-                            .sorted(by: { $0.key < $1.key }) {
-                        print("  \(rule) e.g.: \(ex.joined(separator: " | "))")
-                    }
-                }
-            }
-            if let q = report.quality {
-                let cov = q.coverage.map { String(format: "%.0f%%", $0 * 100) } ?? "n/a"
-                print("quality: \(q.syncLevel.rawValue) lines=\(q.lineCount) "
-                      + "sylRatio=\(String(format: "%.2f", q.syllableLineRatio)) "
-                      + "coverage=\(cov)\(q.suspectTruncated ? " TRUNCATED" : "")")
-            }
-            let translations = doc.lines.filter { $0.translation != nil }.count
-            print("syncLevel=\(doc.syncLevel.rawValue) lines=\(doc.lines.count) "
-                  + "credits=\(doc.credits.count) translations=\(translations)")
-            for line in doc.lines.prefix(8) {
-                let mm = line.startMs / 60000
-                let ss = (line.startMs % 60000) / 1000
-                let ms = line.startMs % 1000
-                print(String(format: "  [%02d:%02d.%03d] %@", mm, ss, ms, line.text))
-                if let tr = line.translation {
-                    print("            ↳ \(tr)")
-                }
-            }
-        case .noResult(let reasons):
-            print("NORESULT: \(reasons.joined(separator: "; "))")
-        case .failed(let err):
-            print("FAILED: \(err)")
-        }
     }
 }

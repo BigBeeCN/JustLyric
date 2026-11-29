@@ -2,8 +2,8 @@ import Foundation
 import LyricsKit
 import LyricsSources
 
-/// Fetches lyrics for the current track. Driven by the view on
-/// `NowPlayingService.trackGeneration` changes; a generation token drops
+/// Fetches lyrics for the current track via the multi-source pipeline.
+/// Driven by NowPlayingService.onTrackChange; a generation token drops
 /// late results from the previous track.
 @MainActor @Observable
 final class LyricsSession {
@@ -11,6 +11,7 @@ final class LyricsSession {
         case idle
         case loading
         case loaded(LyricsDocument)
+        case instrumental
         case noResult([String])
         case failed(String)
     }
@@ -18,9 +19,11 @@ final class LyricsSession {
     private(set) var state: State = .idle
     private(set) var fetchMs: Int?
     private(set) var chosen: LyricsSearchCandidate?
-    private(set) var chosenScore: Int?
-    /// (candidate title — artist, reject reason) for the HUD.
-    private(set) var rejections: [(String, String)] = []
+    private(set) var chosenSource: LyricsSource?
+    private(set) var chosenScore: Double?
+    private(set) var statuses: [SourceReport] = []
+    private(set) var warnings: [String] = []
+    private(set) var backfill: Backfill?
     private(set) var cleaning: CleaningReport?
     private(set) var quality: Quality?
 
@@ -28,13 +31,35 @@ final class LyricsSession {
     private var generation = 0
     private let service = LyricsService()
 
+    /// Per-source one-line status for the HUD / "未找到" listing.
+    var sourceStatusText: [String] {
+        statuses.map { r in
+            let s: String
+            switch r.status {
+            case .chosen: s = "chosen \(r.doc?.syncLevel.rawValue ?? "")"
+            case .available(let w): s = "available (\(w.isEmpty ? "not chosen" : w))"
+            case .noCandidates: s = "no candidates"
+            case .allRejected(let w): s = "all rejected: \(w)"
+            case .truncated: s = "truncated"
+            case .versionMismatch: s = "version mismatch"
+            case .instrumental: s = "instrumental"
+            case .empty: s = "empty"
+            case .error(let e): s = "error: \(e)"
+            }
+            return "\(r.source.displayName)：\(s)"
+        }
+    }
+
     func trackChanged(_ track: TrackRef?, serviceGeneration: Int) {
         generation = serviceGeneration
         fetchTask?.cancel()
         fetchMs = nil
         chosen = nil
+        chosenSource = nil
         chosenScore = nil
-        rejections = []
+        statuses = []
+        warnings = []
+        backfill = nil
         cleaning = nil
         quality = nil
 
@@ -43,27 +68,35 @@ final class LyricsSession {
             return
         }
         state = .loading
-        let query = TrackQuery(track: track)
         let gen = generation
         fetchTask = Task {
-            let report = await service.fetch(query)
+            let report = await service.fetch(track: track)
             guard !Task.isCancelled, self.generation == gen else { return }
             self.fetchMs = report.elapsedMs
-            self.cleaning = report.cleaning
-            self.quality = report.quality
-            self.rejections = report.evaluations.compactMap { e in
-                guard case .rejected(let r) = e.outcome else { return nil }
-                return ("\(e.candidate.title) — \(e.candidate.artists.joined(separator: ", "))", r)
-            }
             switch report.result {
-            case .hit(let doc, let cand, let score):
-                self.chosen = cand
-                self.chosenScore = score
-                self.state = .loaded(doc)
-            case .noResult(let reasons):
+            case .hit(let hit):
+                self.chosen = hit.candidate
+                self.chosenSource = hit.source
+                self.chosenScore = hit.score
+                self.statuses = hit.statuses
+                self.warnings = hit.warnings
+                self.backfill = hit.backfill
+                self.cleaning = hit.cleaning
+                self.quality = hit.quality
+                self.state = .loaded(hit.doc)
+            case .instrumental(let statuses):
+                self.statuses = statuses
+                self.state = .instrumental
+            case .noResult(let reasons, let statuses):
+                self.statuses = statuses
                 self.state = .noResult(reasons)
-            case .failed(let err):
-                self.state = .failed(String(describing: err))
+            case .failed(let statuses):
+                self.statuses = statuses
+                self.state = .failed(
+                    statuses.compactMap { r -> String? in
+                        guard case .error(let e) = r.status else { return nil }
+                        return "\(r.source.displayName): \(e)"
+                    }.first ?? "all sources failed")
             }
         }
     }

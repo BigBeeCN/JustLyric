@@ -18,7 +18,11 @@ let package = Package(
             dependencies: ["LyricsKit"],
             resources: [.process("Resources")]
         ),
-        .target(name: "LyricsSources", dependencies: ["LyricsKit"]),
+        .target(
+            name: "LyricsSources",
+            dependencies: ["LyricsKit"],
+            resources: [.process("Resources")]
+        ),
         .target(name: "LyricsUI", dependencies: ["LyricsKit"]),
         .executableTarget(
             name: "jlctl",

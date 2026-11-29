@@ -29,9 +29,15 @@ struct DebugHUD: View {
                 row("lyrics", lyricsState)
                 if let c = session.chosen {
                     row("candidate",
-                        "\(c.title) — \(c.artists.joined(separator: ", ")) \(c.durationMs.map { "\($0)ms" } ?? "") score=\(session.chosenScore ?? 0)")
+                        "\(c.title) — \(c.artists.joined(separator: ", ")) \(c.durationMs.map { "\($0)ms" } ?? "") score=\(String(format: "%.1f", session.chosenScore ?? 0))")
                 }
-                row("rejected", rejectionText)
+                ForEach(Array(session.sourceStatusText.enumerated()),
+                        id: \.offset) { _, s in
+                    row("src", s)
+                }
+                if let b = session.backfill {
+                    row("backfill", "+\(b.count) from \(b.from.displayName)")
+                }
                 row("fetch", session.fetchMs.map { "\($0) ms" } ?? "—")
                 row("cleaning", session.cleaning?.summary ?? "—")
                 row("quality", qualityText)
@@ -81,6 +87,7 @@ struct DebugHUD: View {
         case .idle: return "idle"
         case .loading: return "loading"
         case .loaded(let d): return "loaded \(d.syncLevel.rawValue) \(d.lines.count)L"
+        case .instrumental: return "instrumental 纯音乐"
         case .noResult(let r): return "noResult: \(r.first ?? "")"
         case .failed(let e): return "failed: \(e)"
         }
@@ -91,13 +98,6 @@ struct DebugHUD: View {
         let cov = q.coverage.map { "\(Int($0 * 100))%" } ?? "n/a"
         return "\(q.syncLevel.rawValue) cov \(cov)"
             + (q.suspectTruncated ? " TRUNCATED" : "")
-    }
-
-    private var rejectionText: String {
-        guard !session.rejections.isEmpty else { return "0" }
-        let first = session.rejections.prefix(2)
-            .map { "\($0.0): \($0.1)" }.joined(separator: " | ")
-        return "\(session.rejections.count) — \(first)"
     }
 
     private func fmt(_ v: Double?) -> String {

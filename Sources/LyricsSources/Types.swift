@@ -47,9 +47,40 @@ public struct LyricsSearchCandidate: Sendable, Hashable {
     }
 }
 
-/// Every fetch outcome is visible — never silently keep stale lyrics.
-public enum LyricsFetchResult: Sendable {
-    case hit(LyricsDocument, LyricsSearchCandidate, score: Int)
-    case noResult([String])
-    case failed(Error)
+public typealias SearchQuery = TrackQuery
+
+/// The four lyric sources — enum order IS the tie-break priority.
+public enum LyricsSource: String, Sendable, Hashable, CaseIterable {
+    case qq, netease, kugou, lrclib
+
+    public var displayName: String {
+        switch self {
+        case .qq: "QQ 音乐"
+        case .netease: "网易云"
+        case .kugou: "酷狗"
+        case .lrclib: "LRCLIB"
+        }
+    }
+    /// Compact tag for jlctl/eval tables.
+    public var tag: String {
+        switch self {
+        case .qq: "Q"
+        case .netease: "N"
+        case .kugou: "K"
+        case .lrclib: "L"
+        }
+    }
+    public var priority: Int { Self.allCases.firstIndex(of: self) ?? 99 }
+}
+
+public protocol LyricsProvider: Sendable {
+    var source: LyricsSource { get }
+    func search(_ q: SearchQuery) async throws -> [LyricsSearchCandidate]
+    func fetch(_ c: LyricsSearchCandidate) async throws -> FetchedLyrics
+}
+
+public enum FetchedLyrics: Sendable {
+    case lyrics(RawLyrics)
+    case instrumental
+    case empty
 }

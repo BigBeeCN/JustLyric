@@ -5,6 +5,22 @@ import LyricsKit
 public struct LyricsHTTPClient: Sendable {
     public init() {}
 
+    public func get(_ urlString: String,
+                    headers: [String: String] = [:]) async throws -> String {
+        try await send(urlString, method: "GET", headers: headers, body: nil)
+    }
+
+    public func postForm(_ urlString: String, form: [String: String],
+                         headers: [String: String] = [:]) async throws -> String {
+        let body = form
+            .map { "\($0.key)=\(percentEncode($0.value))" }
+            .joined(separator: "&")
+        var allHeaders = headers
+        allHeaders["Content-Type"] = "application/x-www-form-urlencoded"
+        return try await send(urlString, method: "POST", headers: allHeaders,
+                              body: Data(body.utf8))
+    }
+
     public func postJSON(_ urlString: String, json: Any,
                          headers: [String: String] = [:]) async throws -> String {
         let data = try JSONSerialization.data(withJSONObject: json, options: [])
@@ -25,7 +41,7 @@ public struct LyricsHTTPClient: Sendable {
         request.httpBody = body
         for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 8       // spec: 8 s fetch timeout
+        config.timeoutIntervalForRequest = 6       // spec: 6 s per-request timeout
         config.timeoutIntervalForResource = 30
         let (data, response) = try await URLSession(configuration: config).data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? -1
