@@ -348,3 +348,118 @@ struct LyricsQualityTests {
         #expect(abs((q2.coverage ?? 0) - 0.83) < 0.05)
     }
 }
+
+// MARK: - Background-vocal sub-lines (P3c-2)
+
+struct SubLineExtractionTests {
+
+    /// (a) A whole-parenthesized line starting ≤300 ms after the
+    /// previous line's end folds into its subLine.
+    @Test func parenthesizedLineFoldsIntoPrevious() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 3000, "main vocal one"),
+                 line(3900, 1500, "(ooh in the back)"),
+                 line(6000, 2000, "next main line")]),
+            track: nil)
+        #expect(rep.subLineWhole == 1)
+        #expect(out.lines.count == 2)
+        let sub = out.lines[0].subLine
+        #expect(sub?.text == "ooh in the back")
+        #expect(sub?.startMs == 3900)
+        #expect(sub?.durationMs == 1500)
+    }
+
+    /// Parentheses are stripped from syllable texts too.
+    @Test func subLineSyllablesStripped() {
+        let (out, _) = LyricsCleaner.clean(
+            doc([line(1000, 3000, "main vocal one"),
+                 line(3500, 1500, "(echo echo)",
+                      syls: [syl("(echo", 3500, 600), syl(" ", 4100, 0),
+                             syl("echo)", 4100, 900)])]),
+            track: nil)
+        let sub = out.lines[0].subLine
+        #expect(sub?.text == "echo echo")
+        #expect(sub?.syllables.map(\.text) == ["echo", " ", "echo"])
+    }
+
+    /// (a) Negative: a parenthesized line far from the previous line's
+    /// end stays standalone.
+    @Test func parenthesizedLineTooFarStaysStandalone() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 2000, "main vocal one"),
+                 line(9000, 1500, "(distant echo)")]),
+            track: nil)
+        #expect(rep.subLineWhole + rep.subLineTail == 0)
+        #expect(out.lines.count == 2)
+        #expect(out.lines[0].subLine == nil)
+        #expect(out.lines[1].isBackgroundVocal)
+    }
+
+    /// (b) A trailing parenthetical segment at a syllable boundary
+    /// splits into the line's subLine.
+    @Test func trailingParenSplitsIntoSubLine() {
+        let syls = [syl("sing", 1000, 400), syl(" ", 1400, 0),
+                    syl("along", 1400, 600), syl(" ", 2000, 0),
+                    syl("(ooh", 2000, 500), syl(" ", 2500, 0),
+                    syl("ahh)", 2500, 800)]
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 2300, "sing along (ooh ahh)", syls: syls)]),
+            track: nil)
+        #expect(rep.subLineTail == 1)
+        #expect(out.lines.count == 1)
+        let l = out.lines[0]
+        #expect(l.text == "sing along")
+        #expect(l.syllables.map(\.text) == ["sing", " ", "along", " "])
+        let sub = l.subLine
+        #expect(sub?.text == "ooh ahh")
+        #expect(sub?.syllables.map(\.text) == ["ooh", " ", "ahh"])
+        #expect(sub?.startMs == 2000)
+    }
+
+    /// (b) Negative: mid-line parentheses are untouched.
+    @Test func midLineParenUntouched() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 2000, "he (yeah) said go"),
+                 line(6000, 2000, "plain line")]),
+            track: nil)
+        #expect(rep.subLineWhole + rep.subLineTail == 0)
+        #expect(out.lines[0].text == "he (yeah) said go")
+        #expect(out.lines[0].subLine == nil)
+    }
+
+    /// (b) Negative: a line that is ONLY a parenthesis handled by (a)
+    /// or stays — (b) never leaves an empty main part.
+    @Test func parenOnlyLineDoesNotSplit() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(9000, 1500, "(only echo)")]),
+            track: nil)
+        #expect(rep.subLineWhole + rep.subLineTail == 0)
+        #expect(out.lines.count == 1)
+        #expect(out.lines[0].subLine == nil)
+    }
+
+    /// (b) Negative: a paren not on a syllable boundary is unsafe to
+    /// split (would invent timing inside a sung unit).
+    @Test func midSyllableParenUntouched() {
+        let syls = [syl("singing(along)", 1000, 1200)]
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 1200, "singing(along)", syls: syls)]),
+            track: nil)
+        #expect(rep.subLineWhole + rep.subLineTail == 0)
+        #expect(out.lines[0].subLine == nil)
+    }
+
+    /// Two parenthesized lines after one main: first folds, second
+    /// stays standalone (one subLine slot per line).
+    @Test func secondParenLineStaysStandalone() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 3000, "main vocal one"),
+                 line(3800, 1000, "(first echo)"),
+                 line(3900, 1000, "(second echo)")]),
+            track: nil)
+        #expect(rep.subLineWhole == 1)
+        #expect(out.lines.count == 2)
+        #expect(out.lines[0].subLine?.text == "first echo")
+        #expect(out.lines[1].isBackgroundVocal)
+    }
+}

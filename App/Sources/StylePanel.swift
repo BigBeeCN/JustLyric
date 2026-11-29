@@ -46,6 +46,9 @@ struct StylePanel: View {
                 }
                 group("Inactive lines") {
                     slider("inactiveOpacity", \.inactiveOpacity, 0...1)
+                    slider("inactiveScale", \.inactiveScale, 0.7...1)
+                    slider("scrollUnblurOpacity",
+                           \.scrollUnblurOpacity, 0...1)
                     slider("inactiveBlurPerLine", \.inactiveBlurPerLine, 0...4)
                     slider("maxBlur", \.maxBlur, 0...12)
                 }

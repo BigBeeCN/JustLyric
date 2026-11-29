@@ -15,6 +15,34 @@ public struct Syllable: Sendable, Hashable, Codable {
     public var endMs: Int { startMs + durationMs }
 }
 
+/// Background-vocal sub-line attached to a main line (P3c-2): either a
+/// whole-parenthesized line that overlapped the previous line, or a
+/// trailing `(…)` segment split off a line's tail. Rendered smaller and
+/// dimmer under its main line with its own word fill.
+public struct SubLine: Sendable, Hashable, Codable {
+    public var text: String
+    public var syllables: [Syllable]
+    public var startMs: Int
+    public var durationMs: Int
+    public var translation: String?
+
+    public init(text: String, syllables: [Syllable] = [],
+                startMs: Int, durationMs: Int,
+                translation: String? = nil) {
+        self.text = text
+        self.syllables = syllables
+        self.startMs = startMs
+        self.durationMs = durationMs
+        self.translation = translation
+    }
+}
+
+/// Which voice sings a line (duet detection). `nil`/`.primary` ⇒ the
+/// default left-aligned side; `.secondary` ⇒ right-aligned.
+public enum Agent: String, Sendable, Hashable, Codable {
+    case primary, secondary
+}
+
 public struct LyricLine: Sendable, Hashable, Codable {
     public var startMs: Int
     public var durationMs: Int
@@ -23,14 +51,21 @@ public struct LyricLine: Sendable, Hashable, Codable {
     /// Translated text (from an LRC sidecar, a KRC language payload, or a
     /// translation line the cleaner pulled out of the body).
     public var translation: String?
+    /// Attached background-vocal sub-line (P3c-2).
+    public var subLine: SubLine?
+    /// Duet voice; nil ⇒ primary.
+    public var agent: Agent?
 
     public init(startMs: Int, durationMs: Int, text: String,
-                syllables: [Syllable] = [], translation: String? = nil) {
+                syllables: [Syllable] = [], translation: String? = nil,
+                subLine: SubLine? = nil, agent: Agent? = nil) {
         self.startMs = startMs
         self.durationMs = durationMs
         self.text = text
         self.syllables = syllables
         self.translation = translation
+        self.subLine = subLine
+        self.agent = agent
     }
 
     public var endMs: Int { startMs + durationMs }

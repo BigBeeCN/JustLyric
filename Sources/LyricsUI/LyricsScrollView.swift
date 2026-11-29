@@ -109,6 +109,12 @@ public struct LyricsScrollView: View {
         // docs' visible rows inside the semi-transparent band (active line
         // measured at ~0.25 effective alpha in the main window).
         .mask(fadeMask)
+        // AM plus-lighter text: dim glyphs pick up the ambient hue
+        // instead of reading gray. Applied AFTER the mask so the blend
+        // composites the masked result against the window backdrop —
+        // a blend inside the mask's transparency layer would resolve
+        // against transparent black and do nothing (P3c-2).
+        .blendMode(.plusLighter)
     }
 
     /// AM-style soft fade at the list's top/bottom edges (~40 pt) so
@@ -190,14 +196,18 @@ public struct LyricsScrollView: View {
                 .offset(y: driver.displayedShift(
                     viewportH: viewportH, style: style))
         } else {
-            SeekableRow {
-                VStack(alignment: .leading, spacing: 4) {
+            let secondary = line.agent == .secondary
+            SeekableRow(alignment: secondary ? .trailing : .leading) {
+                VStack(alignment: secondary ? .trailing : .leading,
+                       spacing: 4) {
                     lyricText(r, lineIndex: i, line)
                     if showTranslation,
                        let tr = line.translation, !tr.isEmpty {
                         Text(tr)
                             .font(.system(size: style.fontSize * fontScale
                                           * style.translationScale))
+                            .multilineTextAlignment(
+                                secondary ? .trailing : .leading)
                             .foregroundStyle(.white.opacity(
                                 r == driver.anchorRow
                                     ? style.translationOpacity
@@ -207,6 +217,11 @@ public struct LyricsScrollView: View {
             } onTap: { onSeekLine?(line) }
             .blur(radius: blur(for: r))
             .opacity(opacity(for: r, line: line))
+            // Inactive rows shrink to `inactiveScale` (leading anchor,
+            // trailing for duet secondary) — layout-neutral, glides
+            // with the style spring on activation change.
+            .scaleEffect(r == driver.anchorRow ? 1 : style.inactiveScale,
+                         anchor: secondary ? .trailing : .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.height }
                 action: { h in
                 driver.heights.update(r, h)
@@ -216,6 +231,8 @@ public struct LyricsScrollView: View {
                 viewportH: viewportH, style: style))
             .animation(shiftAnimation(for: r), value: driver.displayedShift(
                 viewportH: viewportH, style: style))
+            .animation(style.spring, value: driver.anchorRow)
+            .animation(.easeInOut(duration: 0.25), value: driver.paused)
         }
     }
 
@@ -234,39 +251,79 @@ public struct LyricsScrollView: View {
     @ViewBuilder
     private func lyricText(_ r: Int, lineIndex i: Int,
                            _ line: LyricLine) -> some View {
+        let secondary = line.agent == .secondary
         let size = style.fontSize * fontScale
             * (line.isBackgroundVocal ? style.bgVocalScale : 1)
         let font = Font.system(size: size, weight: style.weight)
         if driver.live, i == driver.activeIndex || i == driver.leadInIndex {
-            // Live row: per-frame fill. TimelineView wraps ONLY this Text.
+            // Live row: per-frame fill. TimelineView wraps ONLY this Text
+            // (+ the subLine's, so the bg vocal fills while the row is
+            // active).
             TimelineView(.animation) { _ in
                 let _ = stats?.tick()
-                karaokeText(line)
-                    .font(font)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textRenderer(KaraokeRenderer(
-                        positionMs: positionMs(), style: style,
-                        stats: stats))
+                VStack(alignment: secondary ? .trailing : .leading,
+                       spacing: 2) {
+                    karaokeText(line)
+                        .font(font)
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(
+                            secondary ? .trailing : .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textRenderer(KaraokeRenderer(
+                            positionMs: positionMs(), style: style,
+                            stats: stats))
+                    subLineText(line, secondary: secondary, live: true)
+                }
             }
         } else {
             let _ = stats?.noteRowEval()
-            karaokeText(line)
-                .font(font)
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: secondary ? .trailing : .leading,
+                   spacing: 2) {
+                karaokeText(line)
+                    .font(font)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(
+                        secondary ? .trailing : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                subLineText(line, secondary: secondary, live: false)
+            }
+        }
+    }
+
+    /// Background-vocal sub-line under the main lyric (P3c-2):
+    /// `bgVocalScale`/`bgVocalOpacity`, same alignment as the main line.
+    @ViewBuilder
+    private func subLineText(_ line: LyricLine, secondary: Bool,
+                             live: Bool) -> some View {
+        if let sub = line.subLine {
+            let t = karaokeText(LyricLine(
+                startMs: sub.startMs, durationMs: sub.durationMs,
+                text: sub.text, syllables: sub.syllables))
+            .font(.system(size: style.fontSize * fontScale
+                          * style.bgVocalScale,
+                          weight: style.weight))
+            .foregroundStyle(.white.opacity(style.bgVocalOpacity))
+            .multilineTextAlignment(secondary ? .trailing : .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            if live {
+                t.textRenderer(KaraokeRenderer(
+                    positionMs: positionMs(), style: style))
+            } else {
+                t
+            }
         }
     }
 
     private func blur(for r: Int) -> CGFloat {
+        if driver.paused { return 0 }   // scroll-unblur (AM)
         guard let a = driver.anchorRow else { return 0 }
         return style.distanceBlur(abs(r - a))
     }
 
     private func opacity(for r: Int, line: LyricLine) -> Double {
-        let base = r == driver.anchorRow ? 1 : style.inactiveOpacity
+        let base = driver.paused
+            ? (r == driver.anchorRow ? 1 : style.scrollUnblurOpacity)
+            : (r == driver.anchorRow ? 1 : style.inactiveOpacity)
         return line.isBackgroundVocal ? base * style.bgVocalOpacity : base
     }
 
@@ -308,13 +365,14 @@ public struct LyricsScrollView: View {
 /// −8 v / −12 h) and click-to-seek. Owns its hover state — one @State
 /// per row.
 private struct SeekableRow<Content: View>: View {
+    var alignment: Alignment = .leading
     @ViewBuilder var content: Content
     var onTap: () -> Void
     @State private var hovering = false
 
     var body: some View {
         content
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: alignment)
             .contentShape(Rectangle())
             .background {
                 if hovering {

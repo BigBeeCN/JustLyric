@@ -12,6 +12,11 @@ public struct CleaningReport: Sendable, Hashable {
     public var latinMerges = 0
     public var fakeGridLines = 0
     public var clippedSyllables = 0
+    /// Whole-parenthesized lines folded into the previous line's
+    /// subLine (P3c-2).
+    public var subLineWhole = 0
+    /// Trailing `(…)` segments split off into the line's subLine.
+    public var subLineTail = 0
     public var downgradedToLine = false
     public var examples: [String: [String]] = [:]
     /// Full removed/moved line text per rule (credits, title, sections,
@@ -35,6 +40,9 @@ public struct CleaningReport: Sendable, Hashable {
         if interleavedLines > 0 { parts.append("interleave \(interleavedLines)") }
         if fakeGridLines > 0 { parts.append("fakegrid \(fakeGridLines)") }
         if clippedSyllables > 0 { parts.append("clip \(clippedSyllables)") }
+        if subLineWhole + subLineTail > 0 {
+            parts.append("subline \(subLineWhole + subLineTail)")
+        }
         if latinMerges > 0 { parts.append("merge \(latinMerges)") }
         if downgradedToLine { parts.append("→line-level") }
         return parts.joined(separator: " ")
@@ -203,6 +211,12 @@ public enum LyricsCleaner {
             for i in lines.indices { lines[i].syllables = [] }
             report.downgradedToLine = true
         }
+
+        // 7.5. Background-vocal sub-lines (P3c-2): a whole-parenthesized
+        //      line overlapping the previous line folds into its
+        //      `subLine`; a trailing `(…)` segment splits off the line's
+        //      tail. Mid-line parentheses stay untouched.
+        lines = extractSubLines(lines, report: &report)
 
         // 8. Sync level may only degrade.
         var syncLevel = doc.syncLevel

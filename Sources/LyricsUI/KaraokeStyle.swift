@@ -30,6 +30,11 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
 
     // MARK: Non-active lines
     public var inactiveOpacity: Double = 0.32
+    /// Non-active rows shrink toward this scale (leading anchor; AM).
+    public var inactiveScale: Double = 0.9
+    /// While manual scrolling is active all rows unblur and inactive
+    /// rows rise to this opacity (AM scroll-unblur).
+    public var scrollUnblurOpacity: Double = 0.55
     public var inactiveBlurPerLine: Double = 1.2   // px blur per distance step
     public var maxBlur: Double = 6
 
@@ -57,7 +62,8 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
         case dimOpacity, sungOpacity, featherPt
         case sungGlowOpacity, sungGlowRadius
         case liftPt, liftEaseMs, glowRadius, glowMinDurationMs
-        case inactiveOpacity, inactiveBlurPerLine, maxBlur
+        case inactiveOpacity, inactiveScale, scrollUnblurOpacity
+        case inactiveBlurPerLine, maxBlur
         case activeAnchor, springResponse, springDamping
         case staggerMs, manualPauseSec
         case bgVocalScale, bgVocalOpacity
@@ -81,6 +87,8 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
         glowRadius = try c.decodeIfPresent(Double.self, forKey: .glowRadius) ?? d.glowRadius
         glowMinDurationMs = try c.decodeIfPresent(Double.self, forKey: .glowMinDurationMs) ?? d.glowMinDurationMs
         inactiveOpacity = try c.decodeIfPresent(Double.self, forKey: .inactiveOpacity) ?? d.inactiveOpacity
+        inactiveScale = try c.decodeIfPresent(Double.self, forKey: .inactiveScale) ?? d.inactiveScale
+        scrollUnblurOpacity = try c.decodeIfPresent(Double.self, forKey: .scrollUnblurOpacity) ?? d.scrollUnblurOpacity
         inactiveBlurPerLine = try c.decodeIfPresent(Double.self, forKey: .inactiveBlurPerLine) ?? d.inactiveBlurPerLine
         maxBlur = try c.decodeIfPresent(Double.self, forKey: .maxBlur) ?? d.maxBlur
         activeAnchor = try c.decodeIfPresent(Double.self, forKey: .activeAnchor) ?? d.activeAnchor

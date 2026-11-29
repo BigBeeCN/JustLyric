@@ -143,6 +143,12 @@ public struct KaraokeRenderer: TextRenderer {
         // a split baseline reads as ghosting, P3a rework §1).
         let widths = group.map(\.run.typographicBounds.rect.width)
         let fills = Self.fillWidths(progress: p, runWidths: widths)
+        let emphasized = style.glowEligible(durationMs: t.durationMs)
+        if emphasized {
+            drawEmphasized(group: group, fills: fills, lift: lift,
+                           p: p, in: &ctx)
+            return (p, lift)
+        }
         for (k, e) in group.enumerated() {
             var dimCtx = ctx
             dimCtx.translateBy(x: 0, y: -lift)
@@ -155,36 +161,117 @@ public struct KaraokeRenderer: TextRenderer {
                 drawSung(run: e.run, in: &c)
                 continue
             }
-            drawSweep(run: e.run, fillWidth: fillW, lift: lift,
-                      glow: style.glowEligible(durationMs: t.durationMs),
-                      in: &ctx)
+            drawSweep(rect: e.run.typographicBounds.rect,
+                      fillWidth: fillW, lift: lift,
+                      glow: false, in: &ctx) { layer in layer.draw(e.run) }
         }
         return (p, lift)
     }
 
-    /// Clipped sweep for the run containing the syllable's fill edge:
-    /// solid fill up to fillW−feather, gradient feather at the edge,
-    /// sung glow in the same layer, held-note glow behind.
-    private func drawSweep(run: Text.Layout.Run, fillWidth: CGFloat,
+    /// Long-note emphasis (P3c-2): the whole word scales ~1.06 around
+    /// its own center (sine bell), glyphs ride a lift wave following
+    /// the fill edge (RunSlice granularity — only for held runs), and
+    /// the glow ramps in with progress. Dim base and sung overlay share
+    /// the same per-glyph lift so they can't ghost.
+    private func drawEmphasized(group: ArraySlice<Entry>,
+                                fills: [CGFloat], lift: CGFloat,
+                                p: Double,
+                                in ctx: inout GraphicsContext) {
+        let rects = group.map(\.run.typographicBounds.rect)
+        guard let union = rects.reduce(nil, { $0?.union($1) ?? $1 })
+        else { return }
+        let center = CGPoint(x: union.midX, y: union.midY)
+        let scale = LongNote.scale(p: p)
+        let glowAlpha = LongNote.glowRamp(p: p)
+        // The group's single fill edge in view x.
+        var edgeX = union.maxX
+        for (k, e) in group.enumerated() {
+            let w = e.run.typographicBounds.rect.width
+            let f = fills[k]
+            if f > 0, f < w {
+                edgeX = e.run.typographicBounds.rect.minX + f
+                break
+            }
+        }
+        for e in group {
+            for slice in e.run {
+                let sr = slice.typographicBounds.rect
+                let extra = CGFloat(LongNote.glyphWave(
+                    dx: Double(edgeX - sr.midX)))
+                let ly = lift + extra
+                var dc = ctx
+                scaleContext(&dc, scale: scale, around: center)
+                dc.translateBy(x: 0, y: -ly)
+                drawDim(slice, in: &dc)
+                let gFill = min(max(edgeX - sr.minX, 0), sr.width)
+                if gFill >= sr.width {
+                    var c = ctx
+                    scaleContext(&c, scale: scale, around: center)
+                    c.translateBy(x: 0, y: -ly)
+                    drawSung(slice, in: &c)
+                } else if gFill > 0 {
+                    drawSweep(rect: sr, fillWidth: gFill, lift: ly,
+                              glow: true, glowAlpha: glowAlpha,
+                              scale: scale, center: center,
+                              in: &ctx) { layer in layer.draw(slice) }
+                }
+            }
+        }
+    }
+
+    /// Scale `ctx` by `s` around `center` (for the emphasis zoom).
+    private func scaleContext(_ c: inout GraphicsContext, scale: CGFloat,
+                              around center: CGPoint) {
+        c.translateBy(x: center.x, y: center.y)
+        c.scaleBy(x: scale, y: scale)
+        c.translateBy(x: -center.x, y: -center.y)
+    }
+
+    private func drawDim(_ slice: Text.Layout.RunSlice,
+                         in ctx: inout GraphicsContext) {
+        var c = ctx
+        c.opacity = style.dimOpacity
+        c.draw(slice)
+    }
+
+    private func drawSung(_ slice: Text.Layout.RunSlice,
+                          in ctx: inout GraphicsContext) {
+        var c = ctx
+        c.opacity = style.sungOpacity
+        addSungGlow(&c)
+        c.draw(slice)
+    }
+
+    /// Clipped sweep for the run/slice containing the syllable's fill
+    /// edge: solid fill up to fillW−feather, gradient feather at the
+    /// edge, sung glow in the same layer, held-note glow behind.
+    /// `draw` renders the content (a Run or a RunSlice) into a context.
+    private func drawSweep(rect: CGRect, fillWidth: CGFloat,
                            lift: CGFloat, glow: Bool,
-                           in ctx: inout GraphicsContext) {
-        let rect = run.typographicBounds.rect
+                           glowAlpha: Double = 1,
+                           scale: CGFloat = 1,
+                           center: CGPoint = .zero,
+                           in ctx: inout GraphicsContext,
+                           draw: (inout GraphicsContext) -> Void) {
         let feather = CGFloat(max(4, style.featherPt))
         let fillEdge = rect.minX + fillWidth
         let hardEdge = fillEdge - feather
         // Clip only at the sweep edge: left/top/bottom margins must exceed
         // the glow/shadow reach + lift, or the halo shows hard box edges.
         let m = CGFloat(3 * style.sungGlowRadius + 2 * style.glowRadius
-                        + style.liftPt) + 4
+                        + style.liftPt + LongNote.glyphWave(dx: 0)) + 4
         let fillRect = CGRect(x: rect.minX - m, y: rect.minY - m,
                               width: max(0, hardEdge - rect.minX + m),
                               height: rect.height + 2 * m)
         if glow, fillRect.width > 0 {
             ctx.drawLayer { layer in
                 layer.clip(to: Path(fillRect))
+                if scale != 1 { scaleContext(&layer, scale: scale,
+                                             around: center) }
                 layer.translateBy(x: 0, y: -lift)
                 layer.addFilter(.blur(radius: style.glowRadius))
-                layer.draw(run)
+                layer.opacity = glowAlpha
+                draw(&layer)
             }
         }
         ctx.drawLayer { layer in
@@ -192,9 +279,11 @@ public struct KaraokeRenderer: TextRenderer {
                 x: rect.minX - m, y: rect.minY - m,
                 width: fillEdge - rect.minX + m + 4,
                 height: rect.height + 2 * m)))
+            if scale != 1 { scaleContext(&layer, scale: scale,
+                                         around: center) }
             layer.translateBy(x: 0, y: -lift)
             addSungGlow(&layer)
-            layer.draw(run)
+            draw(&layer)
             layer.blendMode = .destinationOut
             let band = CGRect(x: hardEdge, y: rect.minY - m,
                               width: feather + 4, height: rect.height + 2 * m)
