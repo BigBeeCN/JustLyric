@@ -91,6 +91,12 @@ final class MenuBarController: NSObject {
         item(m, "灵动岛", action: #selector(toggleIsland),
              key: "d", mods: [.option, .shift],
              state: settings.islandOn)
+        if settings.desktopOn {
+            item(m, settings.desktopLocked
+                 ? "解锁桌面歌词" : "锁定桌面歌词",
+                 action: #selector(toggleDesktopLock),
+                 key: "l", mods: [.option, .shift])
+        }
         item(m, "暂停时隐藏", action: #selector(toggleHidePaused),
              state: settings.hideWhenPaused)
         m.addItem(.separator())
@@ -124,6 +130,9 @@ final class MenuBarController: NSObject {
     @objc private func toggleMenuBar() { settings.menuBarOn.toggle() }
     @objc private func toggleDesktop() { settings.desktopOn.toggle() }
     @objc private func toggleIsland() { settings.islandOn.toggle() }
+    @objc private func toggleDesktopLock() {
+        settings.desktopLocked.toggle()
+    }
     @objc private func toggleHidePaused() {
         settings.hideWhenPaused.toggle()
     }

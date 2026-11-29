@@ -62,6 +62,8 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - `NSAppleScript` 非线程安全：所有脚本调用走同一串行队列/主线程；变量名避开 `st`、`result` 等 AppleScript 保留字。
 - `NSHostingView` 托管视图必须注入环境对象；不要把含 `GeometryReader` 的 overlay 当遮罩（会导致文本空白）。
 - `String(format:)` 不要用 `%s` 传 Swift String（野指针崩溃），用 `%@`。
+- `@Observable` 类里不要在属性的 `didSet` 中给自己赋值做钳制（会无限递归崩溃）；用私有存储 + 计算属性。
+- 状态栏项/面板的控制器必须被 AppDelegate 这类长寿对象持有：写进 `App.init` 里捕获的 `@State` 会被丢弃，控制器一释放，状态栏项就消失。
 - 不要在 `onHover` 里同步 `setFrame`；NSPanel 设 `sizingOptions = []`；工具窗口设 `tabbingMode = .disallowed`。
 - 渐隐遮罩要加在**视口**上并用固定点数：加在比视口高得多的内容 VStack 上时，按视口算的比例会被拉伸到整列，长歌词的可见行整体落进半透明带（当前行实测只有 ~25% 不透明度，Playground 的短歌词看不出来）。验证画面要量**真实主窗**的像素，不能只看日志或 Playground。
 - 不要用 PreferenceKey 把尺寸写回 `@State`（双次布局、拉伸卡顿）；会换行的歌词行不要包 `Button`。

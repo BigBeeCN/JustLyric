@@ -2,8 +2,8 @@ import AppKit
 import Carbon
 
 /// Global hotkeys via Carbon RegisterEventHotKey — no Accessibility
-/// permission needed. ⌥⇧M / ⌥⇧W / ⌥⇧D toggle the lyric surfaces;
-/// unregistered on terminate.
+/// permission needed. ⌥⇧M / ⌥⇧W / ⌥⇧D toggle the lyric surfaces,
+/// ⌥⇧L toggles the desktop panel lock; unregistered on terminate.
 @MainActor
 final class GlobalHotkeys {
     private var refs: [EventHotKeyRef?] = []
@@ -12,7 +12,7 @@ final class GlobalHotkeys {
     private let signature: OSType = 0x4A4C5934  // 'JLY4'
 
     enum Slot: UInt32 {
-        case menuBar = 1, desktop, island
+        case menuBar = 1, desktop, island, desktopLock
     }
 
     /// `onPress` gets the slot that fired (called on the main actor).
@@ -45,6 +45,7 @@ final class GlobalHotkeys {
         bind(.menuBar, keyCode: UInt32(kVK_ANSI_M))
         bind(.desktop, keyCode: UInt32(kVK_ANSI_W))
         bind(.island, keyCode: UInt32(kVK_ANSI_D))
+        bind(.desktopLock, keyCode: UInt32(kVK_ANSI_L))
     }
 
     private func bind(_ slot: Slot, keyCode: UInt32) {

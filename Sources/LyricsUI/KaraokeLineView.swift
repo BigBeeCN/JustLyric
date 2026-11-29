@@ -13,8 +13,13 @@ public struct KaraokeLineView: View {
     public var style: KaraokeStyle
     /// Menu bar passes the adaptive label color; desktop/island white.
     public var color: Color
-    /// True ⇒ ~30 Hz fill updates; false ⇒ static (paused surfaces).
+    /// True ⇒ `updateInterval` fill updates; false ⇒ static (paused
+    /// surfaces render nothing per frame).
     public var live: Bool
+    /// TimelineView period — each commit costs a display cycle, so the
+    /// menu bar stays at 15 Hz; the desktop panel uses 60 Hz for its
+    /// much larger sweep.
+    public var updateInterval: Double
     /// Horizontal marquee for lines wider than the surface: the content
     /// pans so the fill edge stays ~60 % into the viewport.
     public struct Marquee {
@@ -29,13 +34,15 @@ public struct KaraokeLineView: View {
 
     public init(line: LyricLine, positionMs: @escaping () -> Double,
                 font: Font, style: KaraokeStyle, color: Color,
-                live: Bool, marquee: Marquee? = nil) {
+                live: Bool, updateInterval: Double = 1.0 / 15,
+                marquee: Marquee? = nil) {
         self.line = line
         self.positionMs = positionMs
         self.font = font
         self.style = style
         self.color = color
         self.live = live
+        self.updateInterval = updateInterval
         self.marquee = marquee
     }
 
@@ -52,10 +59,10 @@ public struct KaraokeLineView: View {
     public var body: some View {
         Group {
             if live {
-                // ~15 Hz cap: each TimelineView commit costs a full
-                // status-bar-window display cycle (~0.5 % CPU each);
-                // at menu-bar size the sweep still reads as continuous.
-                TimelineView(.periodic(from: .now, by: 1.0 / 15)) { _ in
+                // Each TimelineView commit costs a display cycle
+                // (~0.5 % CPU in a status item) — cadence is caller's.
+                TimelineView(.periodic(from: .now,
+                                       by: updateInterval)) { _ in
                     let pos = positionMs()
                     karaokeText(line)
                         .font(font)

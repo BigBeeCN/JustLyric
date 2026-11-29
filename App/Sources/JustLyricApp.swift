@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// from the bar when its owner deallocates, and an uninstalled
     /// @State write does not retain.
     var menuBar: MenuBarController?
+    /// Same retention story for the desktop lyric panel.
+    var desktop: DesktopPanelController?
     private var launched = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -146,11 +148,17 @@ struct JustLyricApp: App {
                 reopen: { Self.pendingReopen?() })
             ctl.install()
             delegate.menuBar = ctl
+            let desk = DesktopPanelController(
+                service: service, session: session, settings: surfaces,
+                styleStore: styleStore)
+            desk.install()
+            delegate.desktop = desk
             hotkeys.register { slot in
                 switch slot {
                 case .menuBar: surfaces.menuBarOn.toggle()
                 case .desktop: surfaces.desktopOn.toggle()
                 case .island: surfaces.islandOn.toggle()
+                case .desktopLock: surfaces.desktopLocked.toggle()
                 }
             }
         }
