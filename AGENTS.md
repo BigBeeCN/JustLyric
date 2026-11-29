@@ -62,6 +62,7 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - `NSHostingView` 托管视图必须注入环境对象；不要把含 `GeometryReader` 的 overlay 当遮罩（会导致文本空白）。
 - `String(format:)` 不要用 `%s` 传 Swift String（野指针崩溃），用 `%@`。
 - 不要在 `onHover` 里同步 `setFrame`；NSPanel 设 `sizingOptions = []`；工具窗口设 `tabbingMode = .disallowed`。
+- 渐隐遮罩要加在**视口**上并用固定点数：加在比视口高得多的内容 VStack 上时，按视口算的比例会被拉伸到整列，长歌词的可见行整体落进半透明带（当前行实测只有 ~25% 不透明度，Playground 的短歌词看不出来）。验证画面要量**真实主窗**的像素，不能只看日志或 Playground。
 - 不要用 PreferenceKey 把尺寸写回 `@State`（双次布局、拉伸卡顿）；会换行的歌词行不要包 `Button`。
 - **禁止发明逐字时间**：只有 LRC 时整句点亮；起点近似等差的“均匀网格”判为假逐字丢弃；不要用 `600/字数` 造时长。
 - 假逐字判定阈值：起点间隔变异系数 < 0.03 才算机器网格（实测真人打轴 ≥0.05，说唱 0.08–0.2）；尝试 1 的 0.20 会把说唱逐字大面积降成行级。

@@ -48,7 +48,6 @@ public struct LyricsScrollView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 56)
             .padding(.vertical, geo.size.height / 2)
-            .mask(fadeMask(height: geo.size.height))
             // driveLoop captures `lines`/row model — restart the task
             // when the doc changes or it drives stale indices.
             .task(id: lines.map(\.startMs)) { await driveLoop() }
@@ -57,19 +56,28 @@ public struct LyricsScrollView: View {
             .onChange(of: lines.map(\.startMs)) { _, _ in driver.reset() }
         }
         .clipped()
+        // Fade applies to the VIEWPORT, in fixed points. It used to sit on
+        // the VStack, which is far taller than the viewport (all rows +
+        // half-viewport padding each side): the fraction computed from the
+        // viewport height stretched over that whole height and left long
+        // docs' visible rows inside the semi-transparent band (active line
+        // measured at ~0.25 effective alpha in the main window).
+        .mask(fadeMask)
     }
 
     /// AM-style soft fade at the list's top/bottom edges (~40 pt) so
     /// lines leaving the lyric area fade out instead of being hard-cut
     /// at the header/footer boundary.
-    private func fadeMask(height: CGFloat) -> LinearGradient {
-        let f = min(0.5, max(0, 40 / max(1, height)))
-        return LinearGradient(stops: [
-            .init(color: .clear, location: 0),
-            .init(color: .black, location: f),
-            .init(color: .black, location: 1 - f),
-            .init(color: .clear, location: 1)],
-            startPoint: .top, endPoint: .bottom)
+    private var fadeMask: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 40)
+            Color.black
+            LinearGradient(colors: [.black, .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 40)
+        }
     }
 
     // MARK: - Interlude dots

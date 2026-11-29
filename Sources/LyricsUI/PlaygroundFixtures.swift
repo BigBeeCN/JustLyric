@@ -5,7 +5,7 @@ import LyricsKit
 /// invented, no real lyrics (P3a §3). Build via `doc(kind:)`.
 public enum PlaygroundFixture: String, CaseIterable, Sendable {
     case enWordLevel, cjkWordLevel, wrapped, rap, lineLevelOnly,
-         longNotes, translated, bgVocal, interlude
+         longNotes, translated, bgVocal, interlude, qrcShape
 
     public var title: String {
         switch self {
@@ -18,6 +18,7 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
         case .translated: "Mixed + translations"
         case .bgVocal: "Background vocals"
         case .interlude: "Interlude dots"
+        case .qrcShape: "Real QRC shape"
         }
     }
 
@@ -34,6 +35,27 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
             syls.append(Syllable(text: " ", startMs: t, durationMs: 0))
         }
         if !syls.isEmpty { syls.removeLast() }
+        let text = words.map(\.0).joined(separator: " ")
+        return LyricLine(startMs: start, durationMs: t - start,
+                         text: text, syllables: syls,
+                         translation: translation)
+    }
+
+    /// Real QRC cleaner shape: the trailing space is INSIDE the timed
+    /// syllable (its duration includes the gap), not a duration-0
+    /// separator — unlike `line`. YRC/KRC still emit separators, so both
+    /// shapes must be exercised.
+    static func realLine(start: Int, words: [(String, Int)],
+                         gapAfterMs: Int = 300,
+                         translation: String? = nil) -> LyricLine {
+        var syls: [Syllable] = []
+        var t = start
+        for (i, w) in words.enumerated() {
+            let (word, d) = w
+            syls.append(Syllable(text: word + (i < words.count - 1 ? " " : ""),
+                                 startMs: t, durationMs: d))
+            t += d
+        }
         let text = words.map(\.0).joined(separator: " ")
         return LyricLine(startMs: start, durationMs: t - start,
                          text: text, syllables: syls,
@@ -239,6 +261,27 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
             out.append(at(Self.line(start: 0, words: [
                 ("final", 450), ("moment", 500), ("arrives", 1100)]),
                 gap: 500))
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .qrcShape:
+            let built = [
+                Self.realLine(start: t, words: [
+                    ("midnight", 270), ("city", 190), ("lights", 170),
+                    ("are", 140), ("fading", 300), ("slow", 900)]),
+                Self.realLine(start: 0, words: [
+                    ("we", 200), ("keep", 260), ("driving", 320),
+                    ("through", 200), ("the", 140), ("static", 800)]),
+                Self.realLine(start: 0, words: [
+                    ("your", 240), ("voice", 280), ("a", 120),
+                    ("signal", 300), ("in", 140), ("the", 150),
+                    ("noise", 950)]),
+                Self.realLine(start: 0, words: [
+                    ("hold", 350), ("the", 150), ("line", 1200)]),
+                Self.realLine(start: 0, words: [
+                    ("midnight", 300), ("city", 220), ("lights", 200),
+                    ("are", 160), ("coming", 400), ("home", 1100)]),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
             return LyricsDocument(lines: out, syncLevel: .syllable)
         }
     }
