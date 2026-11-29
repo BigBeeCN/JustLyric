@@ -33,6 +33,8 @@ struct DebugHUD: View {
                 }
                 row("rejected", rejectionText)
                 row("fetch", session.fetchMs.map { "\($0) ms" } ?? "—")
+                row("cleaning", session.cleaning?.summary ?? "—")
+                row("quality", qualityText)
                 row("offset", "\(Int(service.diagnosticOffsetMs)) ms")
 
                 HStack(spacing: 8) {
@@ -82,6 +84,13 @@ struct DebugHUD: View {
         case .noResult(let r): return "noResult: \(r.first ?? "")"
         case .failed(let e): return "failed: \(e)"
         }
+    }
+
+    private var qualityText: String {
+        guard let q = session.quality else { return "—" }
+        let cov = q.coverage.map { "\(Int($0 * 100))%" } ?? "n/a"
+        return "\(q.syncLevel.rawValue) cov \(cov)"
+            + (q.suspectTruncated ? " TRUNCATED" : "")
     }
 
     private var rejectionText: String {

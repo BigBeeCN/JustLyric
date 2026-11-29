@@ -21,6 +21,8 @@ final class LyricsSession {
     private(set) var chosenScore: Int?
     /// (candidate title — artist, reject reason) for the HUD.
     private(set) var rejections: [(String, String)] = []
+    private(set) var cleaning: CleaningReport?
+    private(set) var quality: Quality?
 
     private var fetchTask: Task<Void, Never>?
     private var generation = 0
@@ -33,6 +35,8 @@ final class LyricsSession {
         chosen = nil
         chosenScore = nil
         rejections = []
+        cleaning = nil
+        quality = nil
 
         guard let track, !track.title.isEmpty else {
             state = .idle
@@ -45,6 +49,8 @@ final class LyricsSession {
             let report = await service.fetch(query)
             guard !Task.isCancelled, self.generation == gen else { return }
             self.fetchMs = report.elapsedMs
+            self.cleaning = report.cleaning
+            self.quality = report.quality
             self.rejections = report.evaluations.compactMap { e in
                 guard case .rejected(let r) = e.outcome else { return nil }
                 return ("\(e.candidate.title) — \(e.candidate.artists.joined(separator: ", "))", r)

@@ -5,7 +5,7 @@ import LyricsSources
 
 // jlctl — headless driver for the P1 thin path.
 //   jlctl now [--seconds N] [--adapter-dir DIR]
-//   jlctl lyrics --title T --artist A [--album X] [--duration-ms N]
+//   jlctl lyrics --title T --artist A [--album X] [--duration-ms N] [--show-removed]
 
 setvbuf(stdout, nil, _IONBF, 0)
 
@@ -31,18 +31,19 @@ case "now":
 
 case "lyrics":
     guard let title = opt("title"), let artist = opt("artist") else {
-        fputs("usage: jlctl lyrics --title T --artist A [--album X] [--duration-ms N]\n", stderr)
+        fputs("usage: jlctl lyrics --title T --artist A [--album X] [--duration-ms N] [--show-removed]\n", stderr)
         exit(2)
     }
     await LyricsCommand.run(
         title: title, artist: artist,
-        album: opt("album"), durationMs: opt("duration-ms").flatMap(Int.init))
+        album: opt("album"), durationMs: opt("duration-ms").flatMap(Int.init),
+        showRemoved: args.contains("--show-removed"))
 
 default:
     print("""
     usage:
       jlctl now [--seconds N] [--adapter-dir DIR]   fused now-playing + clock
-      jlctl lyrics --title T --artist A [--album X] [--duration-ms N]
+      jlctl lyrics --title T --artist A [--album X] [--duration-ms N] [--show-removed]
     """)
 }
 
@@ -144,7 +145,8 @@ private struct ServiceSnapshot {
 
 enum LyricsCommand {
     static func run(title: String, artist: String,
-                    album: String?, durationMs: Int?) async {
+                    album: String?, durationMs: Int?,
+                    showRemoved: Bool = false) async {
         let artists = artist
             .components(separatedBy: CharacterSet(charactersIn: ",;"))
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -180,12 +182,40 @@ enum LyricsCommand {
         switch report.result {
         case .hit(let doc, let c, let score):
             print("HIT score=\(score) \(c.title) — \(c.artists.joined(separator: ", "))")
-            print("syncLevel=\(doc.syncLevel.rawValue) lines=\(doc.lines.count)")
-            for line in doc.lines.prefix(5) {
+            if let cl = report.cleaning {
+                print("cleaning: \(cl.summary)")
+                if showRemoved {
+                    for rule in ["credits", "title", "sections",
+                                 "interleave", "fakegrid"] {
+                        guard let list = cl.removed[rule],
+                              !list.isEmpty else { continue }
+                        print("  removed \(rule) (\(list.count)):")
+                        for t in list { print("    - \(t)") }
+                    }
+                } else {
+                    for (rule, ex) in cl.examples
+                            .sorted(by: { $0.key < $1.key }) {
+                        print("  \(rule) e.g.: \(ex.joined(separator: " | "))")
+                    }
+                }
+            }
+            if let q = report.quality {
+                let cov = q.coverage.map { String(format: "%.0f%%", $0 * 100) } ?? "n/a"
+                print("quality: \(q.syncLevel.rawValue) lines=\(q.lineCount) "
+                      + "sylRatio=\(String(format: "%.2f", q.syllableLineRatio)) "
+                      + "coverage=\(cov)\(q.suspectTruncated ? " TRUNCATED" : "")")
+            }
+            let translations = doc.lines.filter { $0.translation != nil }.count
+            print("syncLevel=\(doc.syncLevel.rawValue) lines=\(doc.lines.count) "
+                  + "credits=\(doc.credits.count) translations=\(translations)")
+            for line in doc.lines.prefix(8) {
                 let mm = line.startMs / 60000
                 let ss = (line.startMs % 60000) / 1000
                 let ms = line.startMs % 1000
                 print(String(format: "  [%02d:%02d.%03d] %@", mm, ss, ms, line.text))
+                if let tr = line.translation {
+                    print("            ↳ \(tr)")
+                }
             }
         case .noResult(let reasons):
             print("NORESULT: \(reasons.joined(separator: "; "))")

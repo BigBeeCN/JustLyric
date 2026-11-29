@@ -61,6 +61,8 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - 不要在 `onHover` 里同步 `setFrame`；NSPanel 设 `sizingOptions = []`；工具窗口设 `tabbingMode = .disallowed`。
 - 不要用 PreferenceKey 把尺寸写回 `@State`（双次布局、拉伸卡顿）；会换行的歌词行不要包 `Button`。
 - **禁止发明逐字时间**：只有 LRC 时整句点亮；起点近似等差的“均匀网格”判为假逐字丢弃；不要用 `600/字数` 造时长。
+- 假逐字判定阈值：起点间隔变异系数 < 0.03 才算机器网格（实测真人打轴 ≥0.05，说唱 0.08–0.2）；尝试 1 的 0.20 会把说唱逐字大面积降成行级。
+- 制作人员行按“角色前缀 + 冒号”识别，不做子串匹配（`tme` 会命中 apartment/statement）；拉丁角色须在行首或紧贴冒号前。
 - 拉词失败不能静默保留旧内容；每个源的结果（命中/无结果/报错/淘汰原因）必须可见。
 - 第一个候选常常是错的（验收歌单 12 首里 6 次）：Live 版、降调/翻唱版、同名同艺人同时长的另一首、外语版（LRCLIB 的 IF YOU 是日文版）、
   英文译词上传（LRCLIB 的“哪里都是你”）。候选要按 标题/艺人含 feat/时长/版本关键词/语言 打分，跨源行时间差 >1s 视为可疑。
