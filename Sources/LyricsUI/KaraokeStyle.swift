@@ -13,9 +13,12 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
     public var translationOpacity: Double = 0.55
 
     // MARK: Fill
-    public var dimOpacity: Double = 0.55    // unsung glyphs (active line)
+    public var dimOpacity: Double = 0.40    // unsung glyphs (active line)
     public var sungOpacity: Double = 1.0
     public var featherPt: Double = 5        // soft edge width (pt)
+    /// Soft white glow around sung glyphs and the filled sweep.
+    public var sungGlowOpacity: Double = 0.35
+    public var sungGlowRadius: Double = 6
 
     // MARK: Lift (word rises while/after sung, eased ~150 ms)
     public var liftPt: Double = 2.0
@@ -44,6 +47,50 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
     public var bgVocalOpacity = 0.62
 
     public init() {}
+
+    /// Tolerant decoding: a style JSON written by an older build still
+    /// loads — missing keys fall back to current defaults instead of
+    /// failing (and silently resetting) the whole style.
+    private enum CodingKeys: String, CodingKey {
+        case fontSize, weightRaw, lineSpacing
+        case translationScale, translationOpacity
+        case dimOpacity, sungOpacity, featherPt
+        case sungGlowOpacity, sungGlowRadius
+        case liftPt, liftEaseMs, glowRadius, glowMinDurationMs
+        case inactiveOpacity, inactiveBlurPerLine, maxBlur
+        case activeAnchor, springResponse, springDamping
+        case staggerMs, manualPauseSec
+        case bgVocalScale, bgVocalOpacity
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = KaraokeStyle()
+        fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? d.fontSize
+        weightRaw = try c.decodeIfPresent(Int.self, forKey: .weightRaw) ?? d.weightRaw
+        lineSpacing = try c.decodeIfPresent(Double.self, forKey: .lineSpacing) ?? d.lineSpacing
+        translationScale = try c.decodeIfPresent(Double.self, forKey: .translationScale) ?? d.translationScale
+        translationOpacity = try c.decodeIfPresent(Double.self, forKey: .translationOpacity) ?? d.translationOpacity
+        dimOpacity = try c.decodeIfPresent(Double.self, forKey: .dimOpacity) ?? d.dimOpacity
+        sungOpacity = try c.decodeIfPresent(Double.self, forKey: .sungOpacity) ?? d.sungOpacity
+        featherPt = try c.decodeIfPresent(Double.self, forKey: .featherPt) ?? d.featherPt
+        sungGlowOpacity = try c.decodeIfPresent(Double.self, forKey: .sungGlowOpacity) ?? d.sungGlowOpacity
+        sungGlowRadius = try c.decodeIfPresent(Double.self, forKey: .sungGlowRadius) ?? d.sungGlowRadius
+        liftPt = try c.decodeIfPresent(Double.self, forKey: .liftPt) ?? d.liftPt
+        liftEaseMs = try c.decodeIfPresent(Double.self, forKey: .liftEaseMs) ?? d.liftEaseMs
+        glowRadius = try c.decodeIfPresent(Double.self, forKey: .glowRadius) ?? d.glowRadius
+        glowMinDurationMs = try c.decodeIfPresent(Double.self, forKey: .glowMinDurationMs) ?? d.glowMinDurationMs
+        inactiveOpacity = try c.decodeIfPresent(Double.self, forKey: .inactiveOpacity) ?? d.inactiveOpacity
+        inactiveBlurPerLine = try c.decodeIfPresent(Double.self, forKey: .inactiveBlurPerLine) ?? d.inactiveBlurPerLine
+        maxBlur = try c.decodeIfPresent(Double.self, forKey: .maxBlur) ?? d.maxBlur
+        activeAnchor = try c.decodeIfPresent(Double.self, forKey: .activeAnchor) ?? d.activeAnchor
+        springResponse = try c.decodeIfPresent(Double.self, forKey: .springResponse) ?? d.springResponse
+        springDamping = try c.decodeIfPresent(Double.self, forKey: .springDamping) ?? d.springDamping
+        staggerMs = try c.decodeIfPresent(Double.self, forKey: .staggerMs) ?? d.staggerMs
+        manualPauseSec = try c.decodeIfPresent(Double.self, forKey: .manualPauseSec) ?? d.manualPauseSec
+        bgVocalScale = try c.decodeIfPresent(Double.self, forKey: .bgVocalScale) ?? d.bgVocalScale
+        bgVocalOpacity = try c.decodeIfPresent(Double.self, forKey: .bgVocalOpacity) ?? d.bgVocalOpacity
+    }
 
     public var weight: Font.Weight {
         switch weightRaw {

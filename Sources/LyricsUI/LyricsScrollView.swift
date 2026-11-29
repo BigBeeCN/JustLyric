@@ -49,7 +49,9 @@ public struct LyricsScrollView: View {
             .padding(.horizontal, 56)
             .padding(.vertical, geo.size.height / 2)
             .mask(fadeMask(height: geo.size.height))
-            .task { await driveLoop() }
+            // driveLoop captures `lines`/row model — restart the task
+            // when the doc changes or it drives stale indices.
+            .task(id: lines.map(\.startMs)) { await driveLoop() }
             .onAppear { startWheelMonitor(viewportH: geo.size.height) }
             .onDisappear { stopWheelMonitor() }
             .onChange(of: lines.map(\.startMs)) { _, _ in driver.reset() }
@@ -168,6 +170,7 @@ public struct LyricsScrollView: View {
                 let _ = stats?.tick()
                 karaokeText(line)
                     .font(font)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .textRenderer(KaraokeRenderer(
@@ -178,6 +181,7 @@ public struct LyricsScrollView: View {
             let _ = stats?.noteRowEval()
             karaokeText(line)
                 .font(font)
+                .foregroundStyle(.white)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }

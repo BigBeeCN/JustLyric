@@ -116,7 +116,11 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
                 Self.line(start: 0, words: [
                     ("this", 320), ("is", 160), ("a", 120), ("very", 300),
                     ("long", 380), ("synthetic", 420), ("lyric", 360),
-                    ("line", 340), ("that", 200), ("keeps", 300),
+                    ("line", 340),
+                    // Over-wide token: splits mid-syllable at the wrap —
+                    // exercises the cross-run single-fill-edge path.
+                    ("supercalifragilisticexpialidociousupercalifragilistic", 1400),
+                    ("that", 200), ("keeps", 300),
                     ("going", 400), ("and", 180), ("going", 400),
                     ("and", 180), ("wraps", 420), ("across", 380),
                     ("three", 400), ("visual", 400), ("lines", 900)]),

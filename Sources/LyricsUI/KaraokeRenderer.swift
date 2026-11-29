@@ -3,8 +3,14 @@ import LyricsKit
 
 /// Word-fill karaoke renderer (P3a), ported from spikes/karaoke
 /// (P0-verified ~0.5 ms/frame): unsung glyphs dim, sung fill solid,
-/// soft-edged sweep inside the active syllable, eased word lift, and
-/// glow on held notes (duration ≥ style.glowMinDurationMs).
+/// soft-edged sweep inside the active syllable, eased word lift,
+/// white glow on sung content, extra glow on held notes.
+///
+/// Fill is computed in SYLLABLE space: runs are per-syllable segments
+/// (per-glyph slices would stripe every letter), and consecutive runs
+/// sharing the same timing = one syllable split across a line wrap.
+/// The fill edge is positioned once per syllable (p × total width),
+/// each run clamps its share.
 ///
 /// Text channel: `.customAttribute` timing per syllable via Text
 /// interpolation — no deprecated `Text + Text`.
@@ -22,6 +28,12 @@ public struct KaraokeRenderer: TextRenderer {
         self.stats = stats
     }
 
+    /// One layout run + its timing, in reading order across lines.
+    private struct Entry {
+        let run: Text.Layout.Run
+        let timing: KaraokeTiming?
+    }
+
     public func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         let t0 = ContinuousClock.now
         defer {
@@ -29,52 +41,82 @@ public struct KaraokeRenderer: TextRenderer {
             stats?.recordDraw(us: Double(d.seconds) * 1e6
                               + Double(d.attoseconds) / 1e12)
         }
-        // Previous timed slice's progress: untimed separators inherit it.
-        var prevP = 0.0, prevLift: CGFloat = 0
+        var entries: [Entry] = []
         for line in layout {
             for run in line {
-                for slice in run {
-                    let (p, lift) = draw(
-                        slice: slice, in: &context,
-                        prevP: prevP, prevLift: prevLift)
-                    prevP = p; prevLift = lift
-                }
+                entries.append(Entry(
+                    run: run,
+                    timing: run[KaraokeAttribute.self]?.timing))
             }
+        }
+        // Previous timed group's progress: untimed separators inherit it.
+        var prevP = 0.0, prevLift: CGFloat = 0
+        var i = 0
+        while i < entries.count {
+            // Group consecutive runs with identical timing — a syllable
+            // split across a wrap keeps one attribute on every piece.
+            var j = i + 1
+            while j < entries.count,
+                  let t = entries[i].timing,
+                  entries[j].timing == t {
+                j += 1
+            }
+            let (p, lift) = draw(group: entries[i..<j], in: &context,
+                                 prevP: prevP, prevLift: prevLift)
+            prevP = p; prevLift = lift
+            i = j
         }
     }
 
-    /// Returns (progress, lift) this slice displayed — separators pass it on.
-    private func draw(slice: Text.Layout.RunSlice,
+    /// Per-run fill widths for one syllable: the edge sits at p × Σw in
+    /// reading order; each run clamps its share. Pure + unit-tested.
+    static func fillWidths(progress p: Double,
+                           runWidths: [CGFloat]) -> [CGFloat] {
+        let total = runWidths.reduce(0, +)
+        var before: CGFloat = 0
+        return runWidths.map { w in
+            let f = min(max(CGFloat(p) * total - before, 0), w)
+            before += w
+            return f
+        }
+    }
+
+    /// Returns (progress, lift) this group displayed — separators pass it on.
+    private func draw(group: ArraySlice<Entry>,
                       in ctx: inout GraphicsContext,
                       prevP: Double, prevLift: CGFloat)
         -> (Double, CGFloat) {
-        guard let attr = slice[KaraokeAttribute.self] else {
-            drawDim(slice: slice, in: &ctx)
+        guard let t = group.first?.timing else {
+            for e in group { drawDim(run: e.run, in: &ctx) }
             return (prevP, prevLift)
         }
-        let t = attr.timing
         if t.durationMs == lineLevelTiming {
             let elapsed = positionMs - Double(t.startMs)
             if elapsed <= 0 {
-                drawDim(slice: slice, in: &ctx)
+                for e in group { drawDim(run: e.run, in: &ctx) }
                 return (0, 0)
             }
             let lift = liftFor(elapsedMs: elapsed)
-            var c = ctx
-            c.translateBy(x: 0, y: -lift)
-            c.opacity = style.dimOpacity
-                + (style.sungOpacity - style.dimOpacity)
-                * style.lineFill(elapsedMs: elapsed)
-            c.draw(slice)
+            let fill = style.lineFill(elapsedMs: elapsed)
+            for e in group {
+                var c = ctx
+                c.translateBy(x: 0, y: -lift)
+                c.opacity = style.dimOpacity
+                    + (style.sungOpacity - style.dimOpacity) * fill
+                addSungGlow(&c, scale: fill)
+                c.draw(e.run)
+            }
             return (1, lift)
         }
         if !t.isTimed {                       // separator: inherit neighbor
-            if prevP >= 1 {
-                var c = ctx
-                c.translateBy(x: 0, y: -prevLift)
-                drawSung(slice: slice, in: &c)
-            } else {
-                drawDim(slice: slice, in: &ctx)
+            for e in group {
+                if prevP >= 1 {
+                    var c = ctx
+                    c.translateBy(x: 0, y: -prevLift)
+                    drawSung(run: e.run, in: &c)
+                } else {
+                    drawDim(run: e.run, in: &ctx)
+                }
             }
             return (prevP, prevLift)
         }
@@ -83,50 +125,79 @@ public struct KaraokeRenderer: TextRenderer {
         let p = elapsed / Double(t.durationMs)
         let lift = liftFor(elapsedMs: elapsed)
         if p >= 1 {
-            var c = ctx
-            c.translateBy(x: 0, y: -lift)
-            drawSung(slice: slice, in: &c)
+            for e in group {
+                var c = ctx
+                c.translateBy(x: 0, y: -lift)
+                drawSung(run: e.run, in: &c)
+            }
             return (1, lift)
         }
         if p <= 0 {
-            drawDim(slice: slice, in: &ctx)
+            for e in group { drawDim(run: e.run, in: &ctx) }
             return (0, 0)
         }
 
-        // Active syllable: dim base + soft-edged sweep fill (+ lift, glow).
-        // ALL copies share the same eased lift — a split baseline reads
-        // as ghosting at the fill edge (P3a rework §1).
-        var dimCtx = ctx
-        dimCtx.translateBy(x: 0, y: -lift)
-        drawDim(slice: slice, in: &dimCtx)
-        let rect = slice.typographicBounds.rect
-        let progress = CGFloat(min(1, p))
-        let feather = CGFloat(max(4, style.featherPt))
-        let fillEdge = rect.minX + rect.width * progress
-        let hardEdge = fillEdge - feather
-        let fillRect = CGRect(x: rect.minX - 2, y: rect.minY - 10,
-                              width: max(0, hardEdge - rect.minX + 2),
-                              height: rect.height + 20)
-        if fillRect.width <= 0 { return (p, lift) }
+        // Active syllable: per-run share of ONE fill edge — dim base
+        // under everything, fully filled runs sung, the edge run gets
+        // the clipped sweep + single feather (all copies share lift —
+        // a split baseline reads as ghosting, P3a rework §1).
+        let widths = group.map(\.run.typographicBounds.rect.width)
+        let fills = Self.fillWidths(progress: p, runWidths: widths)
+        for (k, e) in group.enumerated() {
+            var dimCtx = ctx
+            dimCtx.translateBy(x: 0, y: -lift)
+            drawDim(run: e.run, in: &dimCtx)
+            let w = widths[k], fillW = fills[k]
+            if fillW <= 0 { continue }
+            if fillW >= w {
+                var c = ctx
+                c.translateBy(x: 0, y: -lift)
+                drawSung(run: e.run, in: &c)
+                continue
+            }
+            drawSweep(run: e.run, fillWidth: fillW, lift: lift,
+                      glow: style.glowEligible(durationMs: t.durationMs),
+                      in: &ctx)
+        }
+        return (p, lift)
+    }
 
-        if style.glowEligible(durationMs: t.durationMs) {
+    /// Clipped sweep for the run containing the syllable's fill edge:
+    /// solid fill up to fillW−feather, gradient feather at the edge,
+    /// sung glow in the same layer, held-note glow behind.
+    private func drawSweep(run: Text.Layout.Run, fillWidth: CGFloat,
+                           lift: CGFloat, glow: Bool,
+                           in ctx: inout GraphicsContext) {
+        let rect = run.typographicBounds.rect
+        let feather = CGFloat(max(4, style.featherPt))
+        let fillEdge = rect.minX + fillWidth
+        let hardEdge = fillEdge - feather
+        // Clip only at the sweep edge: left/top/bottom margins must exceed
+        // the glow/shadow reach + lift, or the halo shows hard box edges.
+        let m = CGFloat(3 * style.sungGlowRadius + 2 * style.glowRadius
+                        + style.liftPt) + 4
+        let fillRect = CGRect(x: rect.minX - m, y: rect.minY - m,
+                              width: max(0, hardEdge - rect.minX + m),
+                              height: rect.height + 2 * m)
+        if glow, fillRect.width > 0 {
             ctx.drawLayer { layer in
-                layer.clip(to: Path(fillRect.insetBy(dx: -6, dy: -6)))
+                layer.clip(to: Path(fillRect))
                 layer.translateBy(x: 0, y: -lift)
                 layer.addFilter(.blur(radius: style.glowRadius))
-                layer.draw(slice)
+                layer.draw(run)
             }
         }
         ctx.drawLayer { layer in
             layer.clip(to: Path(CGRect(
-                x: rect.minX - 2, y: rect.minY - 10,
-                width: fillEdge - rect.minX + 4,
-                height: rect.height + 20)))
+                x: rect.minX - m, y: rect.minY - m,
+                width: fillEdge - rect.minX + m + 4,
+                height: rect.height + 2 * m)))
             layer.translateBy(x: 0, y: -lift)
-            layer.draw(slice)
+            addSungGlow(&layer)
+            layer.draw(run)
             layer.blendMode = .destinationOut
-            let band = CGRect(x: hardEdge, y: rect.minY - 10,
-                              width: feather + 4, height: rect.height + 20)
+            let band = CGRect(x: hardEdge, y: rect.minY - m,
+                              width: feather + 4, height: rect.height + 2 * m)
             layer.fill(Path(band), with: .linearGradient(
                 Gradient(stops: [
                     .init(color: Color(white: 0, opacity: 0), location: 0),
@@ -135,27 +206,38 @@ public struct KaraokeRenderer: TextRenderer {
                 startPoint: CGPoint(x: band.minX, y: band.minY),
                 endPoint: CGPoint(x: band.maxX, y: band.minY)))
         }
-        return (p, lift)
     }
 
-    // MARK: - Per-slice states
+    // MARK: - Per-run states
 
     func liftFor(elapsedMs: Double) -> CGFloat {
         CGFloat(style.liftPt * style.liftProgress(elapsedMs: elapsedMs))
     }
 
-    private func drawDim(slice: Text.Layout.RunSlice,
+    private func drawDim(run: Text.Layout.Run,
                          in ctx: inout GraphicsContext) {
         var c = ctx
         c.opacity = style.dimOpacity
-        c.draw(slice)
+        c.draw(run)
     }
 
-    private func drawSung(slice: Text.Layout.RunSlice,
+    private func drawSung(run: Text.Layout.Run,
                           in ctx: inout GraphicsContext) {
         var c = ctx
         c.opacity = style.sungOpacity
-        c.draw(slice)
+        addSungGlow(&c)
+        c.draw(run)
+    }
+
+    /// Soft white glow around sung content — a shadow filter drawn with
+    /// the same pass so it grows with the sweep instead of popping on.
+    /// `scale` lets line-level fades ease the glow in with the fill.
+    private func addSungGlow(_ c: inout GraphicsContext,
+                             scale: Double = 1) {
+        let a = style.sungGlowOpacity * scale
+        guard a > 0, style.sungGlowRadius > 0 else { return }
+        c.addFilter(.shadow(color: .white.opacity(a),
+                            radius: style.sungGlowRadius, x: 0, y: 0))
     }
 
 }

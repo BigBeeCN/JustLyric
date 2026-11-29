@@ -9,9 +9,24 @@ struct KaraokeStyleTests {
         s.fontSize = 42; s.featherPt = 8; s.liftPt = 3.5
         s.glowMinDurationMs = 1400; s.staggerMs = 45
         s.weightRaw = 2; s.activeAnchor = 0.4
+        s.sungGlowOpacity = 0.5; s.sungGlowRadius = 9
         let data = try JSONEncoder().encode(s)
         let back = try JSONDecoder().decode(KaraokeStyle.self, from: data)
         #expect(back == s)
+    }
+
+    /// A style JSON written by an older build (fewer keys) must still
+    /// decode — missing keys keep their current defaults.
+    @Test func decodesOlderJSONWithMissingKeys() throws {
+        let old = #"{"fontSize":36,"dimOpacity":0.7}"#.data(using: .utf8)!
+        let s = try JSONDecoder().decode(KaraokeStyle.self, from: old)
+        let d = KaraokeStyle()
+        #expect(s.fontSize == 36)
+        #expect(s.dimOpacity == 0.7)
+        #expect(s.sungGlowOpacity == d.sungGlowOpacity)
+        #expect(s.sungGlowRadius == d.sungGlowRadius)
+        #expect(s.staggerMs == d.staggerMs)
+        #expect(s.bgVocalScale == d.bgVocalScale)
     }
 
     @Test func glowEligibilityByDuration() {

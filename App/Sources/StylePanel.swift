@@ -39,6 +39,8 @@ struct StylePanel: View {
                 group("Lift & glow") {
                     slider("liftPt", \.liftPt, 0...8)
                     slider("liftEaseMs", \.liftEaseMs, 0...500)
+                    slider("sungGlowOpacity", \.sungGlowOpacity, 0...1)
+                    slider("sungGlowRadius", \.sungGlowRadius, 0...16)
                     slider("glowRadius", \.glowRadius, 0...16)
                     slider("glowMinDurationMs", \.glowMinDurationMs, 300...3000)
                 }
