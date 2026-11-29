@@ -19,6 +19,7 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 .build/debug/jlctl now [--seconds N]         # 无界面：融合后的播放器/时钟，每 250ms 一行
 .build/debug/jlctl lyrics --title T --artist A [--album X] [--duration-ms N]   # 候选打分 + 取词
 ```
+- 回溯：每个阶段完成点打 annotated tag（`git tag -n1` 查看）；`scripts/build-version.sh <tag>` 在临时 worktree 里构建任意版本到 `dist/JustLyric-<tag>.app`，不动工作区。
 - 要求零警告（上游 adapter 自身的警告除外）。证据（日志/截图）放 `build/`（不入库）；截图只截本 App 窗口。
 - `spikes/` 是 P0 一次性代码，只作参考。
 
