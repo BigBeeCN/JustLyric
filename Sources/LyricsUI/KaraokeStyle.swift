@@ -37,6 +37,12 @@ public struct KaraokeStyle: Codable, Sendable, Hashable {
     public var staggerMs: Double = 30       // per-line cascade delay
     public var manualPauseSec: Double = 3   // auto-follow pause after wheel
 
+    // Background-vocal lines — whole text wrapped in (...)/（...）.
+    /// Font size × this for background-vocal lines.
+    public var bgVocalScale = 0.75
+    /// Extra opacity multiplier for background-vocal lines.
+    public var bgVocalOpacity = 0.62
+
     public init() {}
 
     public var weight: Font.Weight {

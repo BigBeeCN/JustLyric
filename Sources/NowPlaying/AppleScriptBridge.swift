@@ -16,10 +16,12 @@ public struct ASSample: Sendable, Hashable {
     public var album: String?
     public var durationMs: Int?
     public var trackID: String?
+    public var artworkUrl: String?
 
     public init(position: Double, host: Double, rtt: Double, aeRTT: Double,
                 midBias: Double, playing: Bool, title: String?, artist: String?,
-                album: String?, durationMs: Int?, trackID: String?) {
+                album: String?, durationMs: Int?, trackID: String?,
+                artworkUrl: String? = nil) {
         self.position = position
         self.host = host
         self.rtt = rtt
@@ -32,6 +34,7 @@ public struct ASSample: Sendable, Hashable {
         self.album = album
         self.durationMs = durationMs
         self.trackID = trackID
+        self.artworkUrl = artworkUrl
     }
 }
 
@@ -200,7 +203,8 @@ public final class AppleScriptBridge: @unchecked Sendable {
             midBias: procMid - host,
             playing: playing,
             title: str("name"), artist: str("artist"), album: str("album"),
-            durationMs: durMs, trackID: str("id"))
+            durationMs: durMs, trackID: str("id"),
+            artworkUrl: str("artwork"))
     }
 
     private func onTimeout() {

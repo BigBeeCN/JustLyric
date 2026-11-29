@@ -5,7 +5,7 @@ import LyricsKit
 /// invented, no real lyrics (P3a §3). Build via `doc(kind:)`.
 public enum PlaygroundFixture: String, CaseIterable, Sendable {
     case enWordLevel, cjkWordLevel, wrapped, rap, lineLevelOnly,
-         longNotes, translated
+         longNotes, translated, bgVocal, interlude
 
     public var title: String {
         switch self {
@@ -16,6 +16,8 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
         case .lineLevelOnly: "Line-level only"
         case .longNotes: "Long held notes (glow)"
         case .translated: "Mixed + translations"
+        case .bgVocal: "Background vocals"
+        case .interlude: "Interlude dots"
         }
     }
 
@@ -186,6 +188,53 @@ public enum PlaygroundFixture: String, CaseIterable, Sendable {
             ]
             var out: [LyricLine] = []
             for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .bgVocal:
+            let built = [
+                Self.line(start: t, words: [
+                    ("sing", 400), ("the", 180), ("chorus", 500),
+                    ("loud", 700)]),
+                Self.line(start: 0, words: [
+                    ("(echoes", 350), ("in", 150), ("the", 150),
+                    ("back)", 800)]),
+                Self.line(start: 0, words: [
+                    ("main", 400), ("vocal", 350), ("takes", 300),
+                    ("over", 900)]),
+                Self.line(start: 0, words: [
+                    ("（和声", 500), ("轻", 300), ("轻", 300),
+                    ("回响）", 900)]),
+                Self.line(start: 0, words: [
+                    ("final", 400), ("line", 300), ("here", 1200)]),
+            ]
+            var out: [LyricLine] = []
+            for l in built { out.append(next(l)) }
+            return LyricsDocument(lines: out, syncLevel: .syllable)
+        case .interlude:
+            // First line starts ≥4 s in (dots before line 1), then a
+            // 6 s silence mid-song and another before the last line.
+            var out: [LyricLine] = []
+            var tl = 5000
+            func at(_ l: LyricLine, gap: Int) -> LyricLine {
+                let delta = tl - l.startMs
+                var nl = l
+                nl.startMs += delta
+                nl.syllables = nl.syllables.map {
+                    var s = $0; s.startMs += delta; return s }
+                tl = nl.endMs + gap
+                return nl
+            }
+            out.append(at(Self.line(start: 0, words: [
+                ("first", 400), ("verse", 400), ("lands", 800)]),
+                gap: 6000))
+            out.append(at(Self.line(start: 0, words: [
+                ("after", 350), ("the", 150), ("break", 500),
+                ("we", 200), ("return", 900)]), gap: 1500))
+            out.append(at(Self.line(start: 0, words: [
+                ("short", 300), ("line", 400), ("then", 500)]),
+                gap: 7000))
+            out.append(at(Self.line(start: 0, words: [
+                ("final", 450), ("moment", 500), ("arrives", 1100)]),
+                gap: 500))
             return LyricsDocument(lines: out, syncLevel: .syllable)
         }
     }

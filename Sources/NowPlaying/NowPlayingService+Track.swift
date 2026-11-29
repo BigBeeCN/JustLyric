@@ -34,6 +34,8 @@ extension NowPlayingService {
             trackGeneration += 1
             pendingDiscontinuity = true
             sanitizer.reset()
+            artwork.trackChanged(ref, generation: trackGeneration,
+                                 paths: adapterPaths)
             onTrackChange?(ref, trackGeneration)
         }
     }

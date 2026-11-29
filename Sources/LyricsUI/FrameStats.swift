@@ -21,8 +21,17 @@ public final class FrameStats: @unchecked Sendable {
     public static let warmupFrames = 30
 
     private var lastTick: CFAbsoluteTime?
-    private var tickIntervals: [Double] = []   // ms
-    private var drawTimes: [Double] = []       // µs
+    // Ring + histogram per metric — refresh() must not sort the whole
+    // window every poll (measured: 2×7 200-element sorts every 500 ms
+    // on the main actor were a hitch source).
+    private var intervalRing: [Double] = []    // ms
+    private var intervalSum = 0.0
+    /// 0.5 ms buckets; index 399 = ≥199.5 ms.
+    private var intervalBuckets = [Int](repeating: 0, count: 400)
+    private var drawRing: [Double] = []        // µs
+    private var drawSum = 0.0
+    /// 25 µs buckets; index 399 = ≥10 ms.
+    private var drawBuckets = [Int](repeating: 0, count: 400)
     private var tickCount = 0
 
     public private(set) var frames = 0
@@ -30,9 +39,10 @@ public final class FrameStats: @unchecked Sendable {
     public private(set) var intervalP50Ms = 0.0
     public private(set) var intervalP99Ms = 0.0
     public private(set) var intervalMeanMs = 0.0
-    /// Intervals > 1.5 × the screen's frame period.
-    public private(set) var droppedCount = 0
-    public private(set) var droppedPct = 0.0
+    /// Hitches: intervals > 20 ms — a fixed budget since the panel's
+    /// adaptive refresh makes screen-reported Hz misleading (P3b §8).
+    public private(set) var hitchCount = 0
+    public private(set) var hitchPct = 0.0
     public private(set) var drawMeanUs = 0.0
     public private(set) var drawP99Us = 0.0
     /// Static-row body evaluations since the last refresh() — should be
@@ -48,8 +58,15 @@ public final class FrameStats: @unchecked Sendable {
         let now = CFAbsoluteTimeGetCurrent() * 1000
         if let last = lastTick {
             if tickCount > Self.warmupFrames {
-                tickIntervals.append(now - last)
-                if tickIntervals.count > 7200 { tickIntervals.removeFirst() }
+                let iv = now - last
+                intervalRing.append(iv)
+                intervalSum += iv
+                intervalBuckets[min(399, Int(iv * 2))] += 1
+                if intervalRing.count > 7200 {
+                    let old = intervalRing.removeFirst()
+                    intervalSum -= old
+                    intervalBuckets[min(399, Int(old * 2))] -= 1
+                }
             }
         }
         lastTick = now
@@ -59,8 +76,14 @@ public final class FrameStats: @unchecked Sendable {
     /// Called inside draw() with elapsed µs.
     public func recordDraw(us: Double) {
         if tickCount > Self.warmupFrames {
-            drawTimes.append(us)
-            if drawTimes.count > 7200 { drawTimes.removeFirst() }
+            drawRing.append(us)
+            drawSum += us
+            drawBuckets[min(399, Int(us / 25))] += 1
+            if drawRing.count > 7200 {
+                let old = drawRing.removeFirst()
+                drawSum -= old
+                drawBuckets[min(399, Int(old / 25))] -= 1
+            }
         }
     }
 
@@ -70,24 +93,36 @@ public final class FrameStats: @unchecked Sendable {
     /// Refresh the published summaries (call ~1 Hz from the UI). The
     /// frame budget comes from the screen's real refresh rate, not a
     /// hard-coded 60 Hz.
+    /// Bucket index for the q-th percentile (cumulative walk, O(400)).
+    private func percentileIndex(_ buckets: [Int], _ q: Double,
+                                 total: Int) -> Int {
+        var cum = 0
+        let target = Int(Double(total) * q)
+        for (i, c) in buckets.enumerated() {
+            cum += c
+            if cum > target { return i }
+        }
+        return buckets.count - 1
+    }
+
     public func refresh(refreshHz: Double) {
-        let period = 1000.0 / max(1, refreshHz)
-        let budget = period * 1.5
-        let s = tickIntervals.sorted()
-        if !s.isEmpty {
-            intervalMeanMs = s.reduce(0, +) / Double(s.count)
-            intervalP50Ms = s[min(s.count - 1,
-                                  Int(Double(s.count) * 0.50))]
-            intervalP99Ms = s[min(s.count - 1,
-                                  Int(Double(s.count) * 0.99))]
-            droppedCount = s.filter { $0 > budget }.count
-            droppedPct = 100 * Double(droppedCount) / Double(s.count)
+        let n = intervalRing.count
+        if n > 0 {
+            intervalMeanMs = intervalSum / Double(n)
+            intervalP50Ms = Double(percentileIndex(
+                intervalBuckets, 0.50, total: n)) / 2
+            intervalP99Ms = Double(percentileIndex(
+                intervalBuckets, 0.99, total: n)) / 2
+            // Hitch = interval > 20 ms ⇒ bucket index ≥ 41.
+            hitchCount = intervalBuckets[41...].reduce(0, +)
+            hitchPct = 100 * Double(hitchCount) / Double(n)
             fps = 1000 / max(0.01, intervalMeanMs)
         }
-        let d = drawTimes.sorted()
-        if !d.isEmpty {
-            drawMeanUs = d.reduce(0, +) / Double(d.count)
-            drawP99Us = d[min(d.count - 1, Int(Double(d.count) * 0.99))]
+        let dn = drawRing.count
+        if dn > 0 {
+            drawMeanUs = drawSum / Double(dn)
+            drawP99Us = Double(percentileIndex(
+                drawBuckets, 0.99, total: dn)) * 25
         }
         let dt = CFAbsoluteTimeGetCurrent() - lastRefreshAt
         lastRefreshAt = CFAbsoluteTimeGetCurrent()
@@ -99,9 +134,9 @@ public final class FrameStats: @unchecked Sendable {
 
     /// One-line summary for HUD.
     public var hudLine: String {
-        String(format: "%.0ffps p50=%.1f p99=%.1f d=%d(%.2f%%) dµs=%.0f/%.0f ev=%.0f/s",
+        String(format: "%.0ffps p50=%.1f p99=%.1f hitches=%d(%.2f%%) dµs=%.0f/%.0f ev=%.0f/s",
                fps, intervalP50Ms, intervalP99Ms,
-               droppedCount, droppedPct, drawMeanUs, drawP99Us,
+               hitchCount, hitchPct, drawMeanUs, drawP99Us,
                rowEvalsPerSec)
     }
 }

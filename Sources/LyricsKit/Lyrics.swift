@@ -34,6 +34,15 @@ public struct LyricLine: Sendable, Hashable, Codable {
     }
 
     public var endMs: Int { startMs + durationMs }
+
+    /// Whole line wrapped in `(...)`/`（...）` ⇒ background vocal.
+    public var isBackgroundVocal: Bool {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard t.count > 2, let open = t.first, let close = t.last
+        else { return false }
+        return (open == "(" && close == ")")
+            || (open == "（" && close == "）")
+    }
 }
 
 public enum SyncLevel: String, Sendable, Hashable, Codable {

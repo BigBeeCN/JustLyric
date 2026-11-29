@@ -47,6 +47,10 @@ struct StylePanel: View {
                     slider("inactiveBlurPerLine", \.inactiveBlurPerLine, 0...4)
                     slider("maxBlur", \.maxBlur, 0...12)
                 }
+                group("Background vocals") {
+                    slider("bgVocalScale", \.bgVocalScale, 0.4...1)
+                    slider("bgVocalOpacity", \.bgVocalOpacity, 0...1)
+                }
                 group("Scroll") {
                     slider("activeAnchor", \.activeAnchor, 0.1...0.7)
                     slider("springResponse", \.springResponse, 0.1...1.0)

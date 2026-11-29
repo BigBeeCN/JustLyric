@@ -15,30 +15,42 @@ struct ContentView: View {
     @Environment(KaraokeStyleStore.self) private var styleStore
 
     @State private var stats = FrameStats()
+    @State private var palette = PaletteExtractor.fallback
+    /// A/B for frame stats (P3b §8): background on/off.
+    @AppStorage("ui.ambientBackground") private var ambientOn = true
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                header
-                    .padding(.top, 14)
-                lyricsBody
-            }
-            .frame(maxWidth: .infinity)
+        ZStack {
+            AmbientBackground(colors: palette, enabled: ambientOn)
+                .ignoresSafeArea()
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    header
+                        .padding(.top, 30)
+                        .padding(.horizontal, 28)
+                    lyricsBody
+                }
+                .frame(maxWidth: .infinity)
 
-            if appState.showHUD {
-                Divider()
-                DebugHUD(service: service, session: session, stats: stats)
+                if appState.showHUD {
+                    Divider()
+                    DebugHUD(service: service, session: session,
+                             stats: stats)
+                }
             }
         }
-        .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .onChange(of: service.artwork.image) { _, img in
+            palette = PaletteExtractor.colors(from: img)
+        }
     }
 
     private var header: some View {
         VStack(spacing: 3) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+                artworkThumb
                 if let t = service.track {
-                    Text(t.title).font(.headline)
+                    Text(t.title).font(.headline).layoutPriority(1)
                     Text("—").foregroundStyle(.secondary)
                     Text(t.artist).font(.subheadline).foregroundStyle(.secondary)
                     Text("· \(service.diagnostics.activePlayerName ?? t.playerBundleID)")
@@ -60,6 +72,19 @@ struct ContentView: View {
                 }
             }
             .lineLimit(1)
+        }
+    }
+
+    /// Small rounded artwork thumbnail (hidden while nothing fetched —
+    /// a gap reads better than a placeholder icon).
+    @ViewBuilder
+    private var artworkThumb: some View {
+        if let img = service.artwork.image {
+            Image(nsImage: img)
+                .resizable().aspectRatio(contentMode: .fill)
+                .frame(width: 40, height: 40)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .shadow(radius: 3, y: 1)
         }
     }
 

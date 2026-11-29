@@ -6,7 +6,6 @@ import LyricsKit
 /// players (MR anchors carry per-anchor bias).
 @MainActor
 extension NowPlayingService {
-
     func applyASSample(_ s: ASSample, bundle: String) {
         diagnostics.lastASRTTMs = s.rtt * 1000
         diagnostics.lastAeRTTMs = s.aeRTT * 1000
@@ -26,6 +25,11 @@ extension NowPlayingService {
                         artist: mergedArtist(as: s.artist, asTitle: title,
                                              bundle: bundle),
                         album: s.album, durationMs: s.durationMs)
+        }
+        // Spotify artwork URL arrives with the poll (~50 ms behind the
+        // track change) — forward it so the artwork fetch can start.
+        if let u = s.artworkUrl {
+            artwork.noteURL(u, trackGeneration: trackGeneration)
         }
         // Diagnostic: MR extrapolated position vs AS truth.
         if let snap = snapshot, let mp = snap.position(atHost: s.host) {

@@ -33,6 +33,7 @@ function run(cmd) {
     r.album = t.album();
     r.duration = t.duration();            // Spotify: ms, Music: s
     r.id = (appName === "Spotify") ? t.id() : t.persistentID();
+    if (appName === "Spotify") { try { r.artwork = t.artworkUrl(); } catch (e) {} }
   } catch (e) { /* stopped */ }
   r.t0 = $.NSDate.date.timeIntervalSince1970;
   r.state = app.playerState();

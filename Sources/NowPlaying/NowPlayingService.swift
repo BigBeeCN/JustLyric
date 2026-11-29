@@ -43,6 +43,8 @@ public final class NowPlayingService {
     public internal(set) var arbitrationMode: ArbitrationMode = .normal
     /// Bundle IDs with a running CoreAudio output (1 Hz probe).
     public private(set) var audioOutputting: Set<String> = []
+    /// Track artwork (Spotify URL fetch / adapter get for others).
+    public let artwork = ArtworkService()
     /// Per-song lyric timing offset (ms) — persisted via track_offsets,
     /// mirrored here by LyricsSession and applied to `position`.
     public var trackOffsetMs: Double = 0
@@ -193,7 +195,12 @@ public final class NowPlayingService {
         let now = HostClock.now()
         if now - lastAudioProbeHost >= 1.0 {
             lastAudioProbeHost = now
-            audioOutputting = audioMonitor.outputtingBundles()
+            // HAL mach_msg round-trips take ~10–40 ms — keep them off the
+            // main actor (measured: per-second frame hitches).
+            let monitor = audioMonitor
+            let bundles = await Task.detached {
+                monitor.outputtingBundles() }.value
+            audioOutputting = bundles
             discoverAudioPlayers(now: now)
         }
         recomputeArbitration(now: now)

@@ -24,6 +24,17 @@ public final class HeightsCache {
     public func height(of i: Int) -> CGFloat { heights[i] ?? fallback }
 }
 
+/// A scrollable row: a lyric line or an interlude-dots slot.
+public struct ScrollRow: Sendable, Equatable {
+    /// Line index, or nil for an interlude gap row.
+    public var lineIndex: Int?
+    /// Gap rows: [startMs, endMs) is the silence; line rows carry the
+    /// line's own start/end for convenience.
+    public var startMs: Int
+    public var endMs: Int
+    public var isGap: Bool { lineIndex == nil }
+}
+
 /// Drives the AM-style list: active/next-line indices, manual-scroll
 /// pause/resume, cascade delays. @Observable but all writes are
 /// change-guarded so dependents invalidate only on real changes.
@@ -33,7 +44,27 @@ public final class ScrollDriver {
     public private(set) var nextIndex: Int?
     /// Index of a line in its ~300 ms lead-in (renders live too).
     public private(set) var leadInIndex: Int?
+    /// Row currently at the anchor — a gap row during a ≥4 s interlude,
+    /// else the active line's row.
+    public private(set) var anchorRow: Int?
     public static let leadInMs: Double = 300
+
+    /// Interleave gap rows before lines whose preceding silence is
+    /// ≥ InterludeTiming.minGapMs (incl. before the first line).
+    public static func rows(from lines: [LyricLine]) -> [ScrollRow] {
+        var out: [ScrollRow] = []
+        var prevEnd = 0
+        for (i, l) in lines.enumerated() {
+            if l.startMs - prevEnd >= InterludeTiming.minGapMs {
+                out.append(ScrollRow(lineIndex: nil,
+                                     startMs: prevEnd, endMs: l.startMs))
+            }
+            out.append(ScrollRow(lineIndex: i,
+                                 startMs: l.startMs, endMs: l.endMs))
+            prevEnd = l.endMs
+        }
+        return out
+    }
 
     // Manual scroll
     public private(set) var paused = false
@@ -50,11 +81,11 @@ public final class ScrollDriver {
     /// padding (viewportH/2) — part of each row's natural top.
     func followShift(viewportH: CGFloat, style: KaraokeStyle) -> CGFloat {
         let pad = viewportH / 2
-        guard let i = activeIndex else {
+        guard let r = anchorRow else {
             return viewportH * style.activeAnchor - pad }
         return viewportH * style.activeAnchor - pad
-            - heights.top(of: i, spacing: style.lineSpacing)
-            - heights.height(of: i) / 2
+            - heights.top(of: r, spacing: style.lineSpacing)
+            - heights.height(of: r) / 2
     }
 
     public func displayedShift(viewportH: CGFloat,
@@ -63,15 +94,16 @@ public final class ScrollDriver {
             viewportH: viewportH, style: style)) + manualDelta
     }
 
-    /// Cascade delay for row i vs the active row (AM ripple).
+    /// Cascade delay for row i vs the anchored row (AM ripple).
     public func cascadeDelay(for i: Int, style: KaraokeStyle) -> Double {
-        guard let a = activeIndex else { return 0 }
+        guard let a = anchorRow else { return 0 }
         return Double(abs(i - a)) * style.staggerMs / 1000
     }
 
     // MARK: - Per-frame update (writes only on change)
 
-    public func update(positionMs: Double, lines: [LyricLine]) {
+    public func update(positionMs: Double, rows: [ScrollRow],
+                       lines: [LyricLine]) {
         let pos = Int(positionMs.rounded())
         var newActive = LineLocator.index(at: pos, in: lines)
         // Past the doc end, keep the last line anchored instead of
@@ -87,6 +119,17 @@ public final class ScrollDriver {
         let lead: Int? = next.flatMap {
             Double(lines[$0].startMs) - positionMs <= Self.leadInMs ? $0 : nil }
         if lead != leadInIndex { leadInIndex = lead }
+        // Anchor: a gap row containing pos wins; else the active line's.
+        var anchor: Int?
+        for (r, row) in rows.enumerated()
+        where row.isGap && pos >= row.startMs && pos < row.endMs {
+            anchor = r
+            break
+        }
+        if anchor == nil, let a = newActive {
+            anchor = rows.firstIndex { $0.lineIndex == a }
+        }
+        if anchor != anchorRow { anchorRow = anchor }
     }
 
     // MARK: - Manual scroll
@@ -115,6 +158,7 @@ public final class ScrollDriver {
 
     public func reset() {
         activeIndex = nil; nextIndex = nil; leadInIndex = nil
+        anchorRow = nil
         paused = false; manualDelta = 0; frozenFollow = 0
         lastWheel = .distantPast
         heights.reset()

@@ -44,6 +44,9 @@ struct JustLyricApp: App {
         }
         .defaultSize(width: 900, height: 512)
         .windowResizability(.contentMinSize)
+        // Full-size content, transparent titlebar, hidden title —
+        // traffic lights float over the ambient background.
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(after: .sidebar) {
                 Toggle("Debug HUD", isOn: $appState.showHUD)
