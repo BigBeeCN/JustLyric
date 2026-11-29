@@ -9,9 +9,13 @@ import LyricsKit
 /// poll drives `expanded`); the view renders from it.
 @MainActor @Observable
 final class IslandUIState {
-    var expanded = false
+    /// Hover stage from the controller's IslandHoverMachine —
+    /// compact → peek → expanded → exiting → collapsing.
+    var stage = IslandHoverMachine.Stage.compact
     var notch: IslandLogic.Notch?
     var menuBarHeight: Double = 24
+    /// Shape at expanded extent (incl. during the exit hold/fade).
+    var expanded: Bool { stage.shapeExpanded }
 }
 
 /// Content of the notch island: a black shape flush with the top edge —
@@ -91,12 +95,15 @@ struct IslandView: View {
 
     private var islandShape: some View {
         compactPart
-            .frame(width: compact.width)
+            .frame(width: compact.width
+                   + (ui.stage == .peek ? IslandLogic.peekExtraW : 0))
             .background(Color.black, in: shapeClip)
             .animation(.spring(response: 0.45, dampingFraction: 0.8),
                        value: compact.width)
-            .animation(.spring(response: 0.4, dampingFraction: 0.85),
-                       value: ui.expanded)
+            // Peek pops quickly; expand is a clearly bouncy spring.
+            .animation(.spring(
+                response: ui.stage == .peek ? 0.25 : 0.45,
+                dampingFraction: 0.6), value: ui.stage)
     }
 
     private var shapeClip: UnevenRoundedRectangle {
@@ -130,7 +137,9 @@ struct IslandView: View {
                     if !ui.expanded {
                         lyricRow
                             .frame(width: compact.width - 24,
-                                   height: IslandLogic.lyricRowHeight)
+                                   height: IslandLogic.lyricRowHeight
+                                       + (ui.stage == .peek
+                                          ? IslandLogic.peekExtraH : 0))
                             .transition(.opacity)
                     }
                     if ui.expanded {
@@ -185,7 +194,10 @@ struct IslandView: View {
                     line: line,
                     positionMs: { service.position * 1000 },
                     font: lyricFont, style: styleStore.style,
-                    color: .white, live: service.playing,
+                    color: .white,
+                    // In pill mode this row stays mounted (opacity 0)
+                    // under the expanded section — freeze its timeline.
+                    live: service.playing && !ui.expanded,
                     updateInterval: 1.0 / 30)
             } else {
                 Text(lyricText).font(lyricFont)
@@ -201,7 +213,7 @@ struct IslandView: View {
 
     private var expandedPart: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 6) {
+            staggered(HStack(spacing: 6) {
                 Text(service.track?.title ?? "")
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
@@ -209,9 +221,9 @@ struct IslandView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.65))
                     .lineLimit(1)
-            }
+            }, delay: 0.06)
             if let line = model.current {
-                KaraokeLineView(
+                staggered(KaraokeLineView(
                     line: line,
                     positionMs: { service.position * 1000 },
                     font: .system(size: 17, weight: .semibold),
@@ -220,32 +232,49 @@ struct IslandView: View {
                     updateInterval: 1.0 / 30)
                     .lineLimit(1)
                     .contentShape(Rectangle())
-                    .onTapGesture { reopen() }
+                    .onTapGesture { reopen() }, delay: 0.12)
             }
             if let next = model.next {
-                Text(next.text)
+                staggered(Text(next.text)
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.5))
-                    .lineLimit(1)
+                    .lineLimit(1), delay: 0.16)
             }
-            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                ProgressView(value: progressFraction)
-                    .progressViewStyle(.linear)
-                    .tint(.white.opacity(0.85))
-            }
-            HStack(spacing: 28) {
+            staggered(
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                    ProgressView(value: progressFraction)
+                        .progressViewStyle(.linear)
+                        .tint(.white.opacity(0.85))
+                }, delay: 0.2)
+            staggered(HStack(spacing: 28) {
                 transport("backward.fill") { control?.send(.previous) }
                 transport(service.playing ? "pause.fill" : "play.fill") {
-                    control?.send(.playPause)
-                }
+                    control?.send(.playPause) }
                 transport("forward.fill") { control?.send(.next) }
-            }
+            }, delay: 0.24)
         }
         .padding(.horizontal, 18)
         .padding(.top, 4)
         .foregroundStyle(.white)
         .frame(width: compact.width,
                height: IslandLogic.expandedExtra)
+    }
+
+    /// Staggered entrance on expand: each item inserts with
+    /// fade + a slight downward settle at +delay (its insertion
+    /// transition runs under the item's own delayed animation).
+    /// On collapse `shown` fades everything out in ~100 ms before
+    /// the shape shrinks.
+    private func staggered<V: View>(_ v: V, delay: Double) -> some View {
+        let shown = ui.stage.showsContent
+        return v
+            .transition(.asymmetric(
+                insertion: .opacity.combined(with: .offset(y: -6)),
+                removal: .opacity))
+            .animation(.easeOut(duration: 0.2).delay(delay),
+                       value: ui.expanded)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.1), value: shown)
     }
 
     private var progressFraction: Double {

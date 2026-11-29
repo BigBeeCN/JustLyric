@@ -321,7 +321,10 @@ enum QQQrcDecrypter {
         var i = 0
         while i < bytes.count {
             var temp = [UInt8](repeating: 0, count: 8)
-            QQDesHelper.tripleDESCrypt(Array(bytes[i..<bytes.count]), &temp, schedule)
+            var block = [UInt8](repeating: 0, count: 8)
+            let n = min(8, bytes.count - i)
+            block.replaceSubrange(0..<n, with: bytes[i..<i + n])
+            QQDesHelper.tripleDESCrypt(block, &temp, schedule)
             for j in 0..<8 where i + j < bytes.count {
                 data[i + j] = temp[j]
             }

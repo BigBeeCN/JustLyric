@@ -19,8 +19,9 @@ final class IslandPanelController: NSObject {
     private let service: NowPlayingService
     private let ui = IslandUIState()
     private var compactSize = CGSize(width: 260, height: 60)
+    private var machine = IslandHoverMachine()
     private var pollTimer: Timer?
-    private var collapseDeadline: Double?
+    private var pollFast = false
     private var screenObserver: NSObjectProtocol?
 
     init(service: NowPlayingService, session: LyricsSession,
@@ -97,8 +98,8 @@ final class IslandPanelController: NSObject {
         } else {
             panel.orderOut(nil)
             stopPoll()
-            ui.expanded = false
-            collapseDeadline = nil
+            machine.reset()
+            if ui.stage != .compact { ui.stage = .compact }
             panel.ignoresMouseEvents = true
         }
     }
@@ -134,12 +135,13 @@ final class IslandPanelController: NSObject {
             display: false)
     }
 
-    /// The drawn shape's rect in screen coordinates — compact or
-    /// expanded depending on the current state.
+    /// The drawn shape's rect in screen coordinates — matches the
+    /// current hover stage (compact / peek / expanded).
     private var shapeRect: CGRect {
         IslandLogic.shapeFrame(
             screen: panel.screen?.frame ?? islandScreen?.frame ?? .zero,
-            expanded: ui.expanded,
+            expanded: ui.stage.shapeExpanded,
+            peek: ui.stage == .peek,
             compact: compactSize,
             hasNotch: ui.notch != nil,
             menuBarHeight: ui.menuBarHeight)
@@ -149,8 +151,15 @@ final class IslandPanelController: NSObject {
 
     private func startPoll() {
         guard pollTimer == nil else { return }
+        schedule(fast: false)
+    }
+
+    private func schedule(fast: Bool) {
+        pollFast = fast
+        pollTimer?.invalidate()
         pollTimer = Timer.scheduledTimer(
-            withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            withTimeInterval: fast ? 1.0 / 60 : 0.1,
+            repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.poll() }
             }
     }
@@ -158,27 +167,27 @@ final class IslandPanelController: NSObject {
     private func stopPoll() {
         pollTimer?.invalidate()
         pollTimer = nil
+        pollFast = false
     }
 
-    /// 10 Hz while visible: interactive exactly when the pointer is
-    /// inside the drawn shape; expand on entry, collapse 0.4 s after
-    /// the pointer leaves.
+    /// Adaptive rate: 60 Hz within 40 pt of the shape (peek needs an
+    /// "immediate" response and the 300 ms dwell needs fine ticks),
+    /// 10 Hz otherwise — and only while the island is visible.
     private func poll() {
         let p = NSEvent.mouseLocation
         let inside = IslandLogic.shapeContains(p, in: shapeRect)
+        let near = shapeRect.insetBy(dx: -40, dy: -40).contains(p)
+        if near != pollFast { schedule(fast: near) }
         if panel.ignoresMouseEvents == inside {
             panel.ignoresMouseEvents = !inside
         }
-        if inside {
-            ui.expanded = true
-            collapseDeadline = nil
-        } else if ui.expanded {
-            let now = ProcessInfo.processInfo.systemUptime
-            if collapseDeadline == nil { collapseDeadline = now + 0.4 }
-            if now >= collapseDeadline! {
-                ui.expanded = false
-                collapseDeadline = nil
-            }
+        if let ev = machine.update(
+            inside: inside,
+            now: ProcessInfo.processInfo.systemUptime) {
+            NSHapticFeedbackManager.defaultPerformer.perform(
+                ev == .peek ? .alignment : .levelChange,
+                performanceTime: .now)
         }
+        if ui.stage != machine.stage { ui.stage = machine.stage }
     }
 }

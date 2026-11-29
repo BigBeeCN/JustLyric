@@ -26,6 +26,10 @@ public enum IslandLogic {
     public static let expandedExtra: Double = 132
     /// Width cap for the shape (compact and expanded alike).
     public static let maxWidth: Double = 560
+    /// Peek stage (pre-expand hover): the shape grows this much —
+    /// wider, anchored to the top edge so it grows downward.
+    public static let peekExtraW: Double = 8
+    public static let peekExtraH: Double = 6
 
     /// safeAreaInsets.top > 0 ⇒ the screen has a notch. Notch width =
     /// screen width minus the two auxiliary top areas; height = the top
@@ -70,16 +74,19 @@ public enum IslandLogic {
 
     /// Frame of the drawn shape in screen coordinates.
     public static func shapeFrame(screen: CGRect, expanded: Bool,
+                                  peek: Bool = false,
                                   compact: CGSize, hasNotch: Bool,
                                   menuBarHeight: Double) -> CGRect {
-        let h = expanded ? expandedHeight(compact: compact,
-                                          hasNotch: hasNotch)
-                         : compact.height
+        let w = compact.width + (peek ? peekExtraW : 0)
+        let h = (expanded ? expandedHeight(compact: compact,
+                                           hasNotch: hasNotch)
+                          : compact.height)
+            + (peek ? peekExtraH : 0)
         let top = topInset(hasNotch: hasNotch,
                            menuBarHeight: menuBarHeight)
-        return CGRect(x: screen.midX - compact.width / 2,
+        return CGRect(x: screen.midX - w / 2,
                       y: screen.maxY - top - h,
-                      width: compact.width, height: h)
+                      width: w, height: h)
     }
 
     /// Pointer hit test for the mouse poll — the drawn shape only; the
