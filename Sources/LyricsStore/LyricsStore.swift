@@ -177,8 +177,12 @@ public actor LyricsStore {
         sqlite3_step(stmt)
     }
 
+    /// Also drops the cache row: a manual pick must never linger as the
+    /// automatic choice once the override is gone.
     public func clearOverride(songKey: String) {
         execSimple("DELETE FROM overrides WHERE song_key='"
+                   + escape(songKey) + "'")
+        execSimple("DELETE FROM lyrics_cache WHERE song_key='"
                    + escape(songKey) + "'")
     }
 

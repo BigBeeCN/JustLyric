@@ -128,7 +128,7 @@ final class LyricsSession {
             log("manual override → \(ov.source.rawValue)")
             isManual = true
             await fetchCandidate(ov.candidate, source: ov.source,
-                                 track: track, gen: gen, cacheResult: true)
+                                 track: track, gen: gen)
             return
         }
 
@@ -201,11 +201,10 @@ final class LyricsSession {
     }
 
     /// Fetch one explicit candidate (override pick / popover click).
-    /// Persists the override when `persist` is true.
+    /// Persists the override when `persist` is true; never writes the cache.
     private func fetchCandidate(_ cand: LyricsSearchCandidate,
                                 source: LyricsSource, track: TrackRef,
-                                gen: Int, cacheResult: Bool,
-                                persist: Bool = false) async {
+                                gen: Int, persist: Bool = false) async {
         guard let provider = providers.first(where: {
             $0.source == source }) else {
             guard live(gen) else { return }
@@ -245,13 +244,8 @@ final class LyricsSession {
                     await store?.setOverride(
                         songKey: songKey, source: source, candidate: cand)
                 }
-                if cacheResult || persist {
-                    await store?.store(
-                        songKey: songKey, durationMs: track.durationMs,
-                        result: .hit(PipelineHit(
-                            doc: doc, source: source, candidate: cand,
-                            score: 0, statuses: statuses)))
-                }
+                // Manual picks live in `overrides` only — never in the
+                // automatic cache (it would outlive 恢复自动).
             case .instrumental:
                 state = .instrumental
             case .empty:
@@ -275,8 +269,7 @@ final class LyricsSession {
         fetchTask?.cancel()
         fetchTask = Task {
             await self.fetchCandidate(cand, source: source, track: track,
-                                      gen: gen, cacheResult: false,
-                                      persist: true)
+                                      gen: gen, persist: true)
         }
     }
 

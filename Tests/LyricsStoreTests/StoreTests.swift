@@ -104,6 +104,16 @@ struct StoreTests {
         #expect(await s.override(for: "k1") == nil)
     }
 
+    /// 恢复自动 must re-run the automatic pipeline, not reuse a cache row.
+    @Test func clearOverrideDropsCacheRow() async throws {
+        let s = tmpStore()
+        await s.store(songKey: "k1", durationMs: 200_000, result: hit())
+        await s.setOverride(songKey: "k1", source: .netease,
+                            candidate: cand("n42"))
+        await s.clearOverride(songKey: "k1")
+        #expect(await s.cached(songKey: "k1", durationMs: 200_000) == nil)
+    }
+
     @Test func offsets() async throws {
         let s = tmpStore()
         #expect(await s.offset(for: "k1") == nil)
