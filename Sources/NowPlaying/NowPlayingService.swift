@@ -256,4 +256,14 @@ public final class NowPlayingService {
         defer { pendingDiscontinuity = false }
         return pendingDiscontinuity
     }
+
+    /// Force the next tick to poll immediately — called after transport
+    /// commands so the clock re-finds the track/state without waiting
+    /// out the poll interval. Covers both the normal AS path and the
+    /// connectRemote claimant-trigger + remote-refresh paths.
+    func requestImmediatePoll() {
+        asPollDue = true
+        remoteRefreshDue = true
+        lastASPollHost = 0
+    }
 }

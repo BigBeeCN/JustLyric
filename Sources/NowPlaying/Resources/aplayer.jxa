@@ -1,6 +1,8 @@
 // aplayer.jxa — persistent Apple-Event position helper.
-// Protocol: one command per line on stdin ("spotify" | "music"),
-// one JSON line per reply on stdout (console.log goes to stderr).
+// Protocol: one command per line on stdin ("spotify" | "music" for a
+// sample; "spotify:playpause" | "spotify:next" | "spotify:previous" |
+// "music:<verb>" for a transport control), one JSON line per reply on
+// stdout (console.log goes to stderr).
 // t0 is taken right before the Apple Events, t1 right after, so the
 // caller can use the in-script epoch midpoint (t0+t1)/2 as the instant
 // the player's position was read — aeRTT = t1 - t0 ≈ 25 ms.
@@ -42,6 +44,19 @@ function run(cmd) {
   return r;
 }
 
+// "<player>:<verb>" transport control — replies {ok:bool} (no sample).
+// Never touches a player that isn't running.
+function control(player, verb) {
+  var appName = player === "music" ? "Music" : "Spotify";
+  var app = Application(appName);
+  if (!app.running()) { return { ok: false }; }
+  if (verb === "playpause") { app.playpause(); }
+  else if (verb === "next") { app.nextTrack(); }
+  else if (verb === "previous") { app.previousTrack(); }
+  else { return { ok: false }; }
+  return { ok: true };
+}
+
 var leftover = "";
 while (true) {
   var chunk = stdin.availableData;          // blocks; 0 bytes at EOF
@@ -56,7 +71,13 @@ while (true) {
     leftover = leftover.substring(i + 1);
     if (line.length === 0) continue;
     try {
-      reply(run(line));
+      var colon = line.indexOf(":");
+      if (colon > 0) {
+        reply(control(line.substring(0, colon),
+                      line.substring(colon + 1)));
+      } else {
+        reply(run(line));
+      }
     } catch (e) {
       reply({ error: String(e.message || e) });
     }

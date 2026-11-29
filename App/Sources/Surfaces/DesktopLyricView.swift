@@ -78,8 +78,8 @@ struct DesktopLyricView: View {
     /// Two stacked black shadows make white text readable on light
     /// and dark wallpapers alike.
     private func readable<V: View>(_ v: V) -> some View {
-        v.shadow(color: .black.opacity(0.6), radius: 2)
-         .shadow(color: .black.opacity(0.35), radius: 8)
+        v.shadow(color: .black.opacity(0.75), radius: 2)
+         .shadow(color: .black.opacity(0.5), radius: 9)
     }
 
     @ViewBuilder
@@ -90,8 +90,8 @@ struct DesktopLyricView: View {
                 positionMs: { service.position * 1000 },
                 font: font, style: styleStore.style, color: .white,
                 live: service.playing, updateInterval: 1.0 / 20)
-            .shadow(color: .black.opacity(0.6), radius: 2)
-            .shadow(color: .black.opacity(0.35), radius: 8)
+            .shadow(color: .black.opacity(0.75), radius: 2)
+            .shadow(color: .black.opacity(0.5), radius: 9)
             .id(line.startMs)
             .transition(.opacity)
         } else if let first = model.next {
@@ -108,7 +108,7 @@ struct DesktopLyricView: View {
         if let t = DesktopLogic.secondLineText(
             after: model.index, in: lines, mode: settings.secondLine) {
             readable(Text(t).font(secondFont)
-                        .foregroundStyle(.white.opacity(0.55)))
+                        .foregroundStyle(.white.opacity(0.8)))
                 .id(t)
                 .transition(.opacity)
         }

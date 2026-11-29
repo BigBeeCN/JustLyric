@@ -58,7 +58,16 @@ public final class AppleScriptBridge: @unchecked Sendable {
     private var proc: Process?
     private var stdin: FileHandle?
     private var lineBuffer = Data()
-    private var pending: (cont: CheckedContinuation<ASSample?, Never>, sendHost: Double)?
+    /// In-flight requests pair with replies in write order — the helper
+    /// answers every line it gets. A FIFO lets transport commands ride
+    /// between the 4 Hz sample polls instead of being dropped whenever
+    /// a poll happens to be in flight.
+    private enum PendingRequest {
+        case sample(CheckedContinuation<ASSample?, Never>, sendHost: Double,
+                    bundle: String)
+        case command(CheckedContinuation<Bool, Never>)
+    }
+    private var pending: [PendingRequest] = []
     private var timeoutItem: DispatchWorkItem?
     private var backoff: Double = 0          // seconds before next respawn allowed
     private var respawnNotBefore: Double = 0 // host time
@@ -91,16 +100,43 @@ public final class AppleScriptBridge: @unchecked Sendable {
               isPlayerRunning(bundleID) else { return nil }
         return await withCheckedContinuation { cont in
             queue.async { [self] in
-                guard pending == nil else { cont.resume(returning: nil); return }
                 let cmd = bundleID == Self.spotify ? "spotify" : "music"
-                pendingBundle = bundleID
-                guard send(command: cmd) else { cont.resume(returning: nil); return }
-                pending = (cont, HostClock.now())
-                let item = DispatchWorkItem { [weak self] in self?.onTimeout() }
-                timeoutItem = item
-                queue.asyncAfter(deadline: .now() + 2.0, execute: item)
+                guard send(command: cmd) else {
+                    cont.resume(returning: nil); return }
+                pending.append(.sample(cont, sendHost: HostClock.now(),
+                                       bundle: bundleID))
+                armTimeout()
             }
         }
+    }
+
+    /// Send a transport command ("playpause" | "next" | "previous") to a
+    /// supported player. The helper replies `{ok:…}`; nil/false on any
+    /// failure or contention. Never touches a player that isn't running.
+    public func command(bundleID: String, verb: String) async -> Bool {
+        guard Self.supportedPlayers.contains(bundleID),
+              isPlayerRunning(bundleID) else { return false }
+        return await withCheckedContinuation { cont in
+            queue.async { [self] in
+                let player = bundleID == Self.spotify ? "spotify" : "music"
+                guard send(command: player + ":" + verb) else {
+                    cont.resume(returning: false); return
+                }
+                pending.append(.command(cont))
+                armTimeout()
+            }
+        }
+    }
+
+    /// Replies time out at 2 s; armed whenever the queue goes from
+    /// empty to non-empty and re-armed after each reply.
+    private func armTimeout() {
+        timeoutItem?.cancel()
+        timeoutItem = nil
+        guard !pending.isEmpty else { return }
+        let item = DispatchWorkItem { [weak self] in self?.onTimeout() }
+        timeoutItem = item
+        queue.asyncAfter(deadline: .now() + 2.0, execute: item)
     }
 
     // MARK: - helper lifecycle (queue-confined)
@@ -163,24 +199,25 @@ public final class AppleScriptBridge: @unchecked Sendable {
     }
 
     private func handleReply(line: Data) {
-        guard let pend = pending else { return }
-        pending = nil
-        timeoutItem?.cancel()
-        timeoutItem = nil
-        let recvHost = HostClock.now()
+        guard !pending.isEmpty else { return }
+        let req = pending.removeFirst()
+        armTimeout()
         backoff = 0
-
-        guard let obj = try? JSONSerialization.jsonObject(with: line)
-                as? [String: Any], obj["error"] == nil else {
-            pend.cont.resume(returning: nil)
-            return
+        let obj = try? JSONSerialization.jsonObject(with: line)
+            as? [String: Any]
+        switch req {
+        case .command(let cont):
+            cont.resume(returning: obj?["ok"] as? Bool ?? false)
+        case .sample(let cont, let sendHost, let bundle):
+            guard let obj, obj["error"] == nil else {
+                cont.resume(returning: nil)
+                return
+            }
+            cont.resume(returning: makeSample(
+                dict: obj, sendHost: sendHost,
+                recvHost: HostClock.now(), bundle: bundle))
         }
-        pend.cont.resume(returning: makeSample(
-            dict: obj, sendHost: pend.sendHost, recvHost: recvHost,
-            bundle: pendingBundle))
     }
-
-    private var pendingBundle = ""
 
     private func makeSample(dict: [String: Any], sendHost: Double,
                             recvHost: Double, bundle: String) -> ASSample {
@@ -208,10 +245,16 @@ public final class AppleScriptBridge: @unchecked Sendable {
     }
 
     private func onTimeout() {
-        guard let pend = pending else { return }
-        pending = nil
+        guard !pending.isEmpty else { return }
+        let reqs = pending
+        pending.removeAll()
         timeoutItem = nil
-        pend.cont.resume(returning: nil)
+        for r in reqs {
+            switch r {
+            case .sample(let c, _, _): c.resume(returning: nil)
+            case .command(let c): c.resume(returning: false)
+            }
+        }
         restartHelper()
     }
 
@@ -222,11 +265,17 @@ public final class AppleScriptBridge: @unchecked Sendable {
         terminateLock.lock()
         procToTerminate = nil
         terminateLock.unlock()
-        if let pend = pending {
-            pending = nil
+        if !pending.isEmpty {
+            let reqs = pending
+            pending.removeAll()
             timeoutItem?.cancel()
             timeoutItem = nil
-            pend.cont.resume(returning: nil)
+            for r in reqs {
+                switch r {
+                case .sample(let c, _, _): c.resume(returning: nil)
+                case .command(let c): c.resume(returning: false)
+                }
+            }
         }
         backoff = min(backoff == 0 ? 1 : backoff * 2, 30)
         respawnNotBefore = HostClock.now() + backoff

@@ -39,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuBar: MenuBarController?
     /// Same retention story for the desktop lyric panel.
     var desktop: DesktopPanelController?
+    /// And the notch island panel.
+    var island: IslandPanelController?
     private var launched = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -94,6 +96,10 @@ struct JustLyricApp: App {
         // traffic lights float over the ambient background.
         .windowStyle(.hiddenTitleBar)
         .commands {
+            // The commands builder runs at launch, before any window
+            // exists — bind pendingReopen here so the menu-bar/island
+            // reopen path works even when no main window ever opened.
+            let _ = Self.captureReopen { openWindow(id: "main") }
             CommandGroup(after: .sidebar) {
                 Toggle("Debug HUD", isOn: $appState.showHUD)
                     .keyboardShortcut("d", modifiers: [.command, .shift])
@@ -153,6 +159,13 @@ struct JustLyricApp: App {
                 styleStore: styleStore)
             desk.install()
             delegate.desktop = desk
+            let control = PlayerControl(service: service)
+            let isl = IslandPanelController(
+                service: service, session: session, settings: surfaces,
+                styleStore: styleStore, control: control,
+                reopen: { Self.pendingReopen?() })
+            isl.install()
+            delegate.island = isl
             hotkeys.register { slot in
                 switch slot {
                 case .menuBar: surfaces.menuBarOn.toggle()
@@ -171,4 +184,8 @@ struct JustLyricApp: App {
     /// Filled by ContentView.onAppear — the earliest point the
     /// openWindow environment action is available.
     static var pendingReopen: (() -> Void)?
+    static func captureReopen(_ open: @escaping () -> Void) -> Bool {
+        pendingReopen = { open(); NSApp.activate() }
+        return true
+    }
 }
