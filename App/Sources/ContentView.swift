@@ -27,7 +27,10 @@ struct ContentView: View {
             let w = Double(geo.size.width)
             let wide = MainLayout.isWide(windowWidth: w)
             ZStack {
-                AmbientBackground(colors: palette, enabled: ambientOn)
+                AmbientBackground(
+                    artwork: service.artwork.image,
+                    colors: palette,
+                    enabled: ambientOn && !ExpFlags.noAmbient)
                     .ignoresSafeArea()
                 HStack(spacing: 0) {
                     if wide {

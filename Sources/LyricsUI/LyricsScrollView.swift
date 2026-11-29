@@ -114,7 +114,7 @@ public struct LyricsScrollView: View {
         // composites the masked result against the window backdrop —
         // a blend inside the mask's transparency layer would resolve
         // against transparent black and do nothing (P3c-2).
-        .blendMode(.plusLighter)
+        .blendMode(ExpFlags.noPlusLighter ? .normal : .plusLighter)
     }
 
     /// AM-style soft fade at the list's top/bottom edges (~40 pt) so
@@ -142,9 +142,9 @@ public struct LyricsScrollView: View {
     private func gapRow(_ r: Int, _ row: ScrollRow,
                         viewportH: CGFloat) -> some View {
         Group {
-            if driver.live, driver.anchorRow == r {
-                TimelineView(.animation) { _ in
-                    let _ = stats?.tick()
+            if driver.live, driver.positionAdvancing,
+               driver.anchorRow == r {
+                liveTimeline {
                     dots(InterludeTiming.state(
                         posMs: positionMs(),
                         gapStartMs: row.startMs,
@@ -236,6 +236,27 @@ public struct LyricsScrollView: View {
         }
     }
 
+    /// Live-row TimelineView capped at 60 Hz (P3c-3): `.animation`
+    /// runs at display cadence — 120–144 Hz on ProMotion — and each
+    /// commit walks the window's display cycle; karaoke fill reads
+    /// fine at 60 Hz and the commit cost halves.
+    @ViewBuilder
+    private func liveTimeline<Content: View>(
+        @ViewBuilder _ content: @escaping () -> Content
+    ) -> some View {
+        if ExpFlags.timelineUncapped {
+            TimelineView(.animation) { _ in
+                let _ = stats?.tick()
+                content()
+            }
+        } else {
+            TimelineView(.periodic(from: .now, by: 1.0 / 60)) { _ in
+                let _ = stats?.tick()
+                content()
+            }
+        }
+    }
+
     /// The spring+cascade is used ONLY for a forward line advance
     /// (`driver.cascade`). Every other shift — seek, resize, font/
     /// translation re-measure, doc change, manual-scroll resume —
@@ -255,12 +276,12 @@ public struct LyricsScrollView: View {
         let size = style.fontSize * fontScale
             * (line.isBackgroundVocal ? style.bgVocalScale : 1)
         let font = Font.system(size: size, weight: style.weight)
-        if driver.live, i == driver.activeIndex || i == driver.leadInIndex {
+        if driver.live, driver.positionAdvancing,
+           i == driver.activeIndex || i == driver.leadInIndex {
             // Live row: per-frame fill. TimelineView wraps ONLY this Text
             // (+ the subLine's, so the bg vocal fills while the row is
             // active).
-            TimelineView(.animation) { _ in
-                let _ = stats?.tick()
+            liveTimeline {
                 VStack(alignment: secondary ? .trailing : .leading,
                        spacing: 2) {
                     karaokeText(line)
@@ -277,15 +298,32 @@ public struct LyricsScrollView: View {
             }
         } else {
             let _ = stats?.noteRowEval()
+            // Paused/frozen clock: render the active row's fill once,
+            // statically — no TimelineView commits until motion resumes.
+            let stillActive = i == driver.activeIndex
+                || i == driver.leadInIndex
             VStack(alignment: secondary ? .trailing : .leading,
                    spacing: 2) {
-                karaokeText(line)
-                    .font(font)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(
-                        secondary ? .trailing : .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                subLineText(line, secondary: secondary, live: false)
+                if stillActive {
+                    karaokeText(line)
+                        .font(font)
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(
+                            secondary ? .trailing : .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textRenderer(KaraokeRenderer(
+                            positionMs: positionMs(), style: style,
+                            stats: stats))
+                } else {
+                    karaokeText(line)
+                        .font(font)
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(
+                            secondary ? .trailing : .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                subLineText(line, secondary: secondary,
+                            live: stillActive)
             }
         }
     }
@@ -315,7 +353,7 @@ public struct LyricsScrollView: View {
     }
 
     private func blur(for r: Int) -> CGFloat {
-        if driver.paused { return 0 }   // scroll-unblur (AM)
+        if driver.paused || ExpFlags.noBlur { return 0 } // scroll-unblur (AM)
         guard let a = driver.anchorRow else { return 0 }
         return style.distanceBlur(abs(r - a))
     }
@@ -358,32 +396,5 @@ public struct LyricsScrollView: View {
     private func stopWheelMonitor() {
         if let m = wheelMonitor { NSEvent.removeMonitor(m) }
         wheelMonitor = nil
-    }
-}
-
-/// A lyric row with the AM hover plate (white 0.08, radius 10, inset
-/// −8 v / −12 h) and click-to-seek. Owns its hover state — one @State
-/// per row.
-private struct SeekableRow<Content: View>: View {
-    var alignment: Alignment = .leading
-    @ViewBuilder var content: Content
-    var onTap: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        content
-            .frame(maxWidth: .infinity, alignment: alignment)
-            .contentShape(Rectangle())
-            .background {
-                if hovering {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(.white.opacity(0.08))
-                        .padding(.vertical, -8)
-                        .padding(.horizontal, -12)
-                }
-            }
-            .onHover { hovering = $0 }
-            .onTapGesture { onTap() }
-            .animation(.easeOut(duration: 0.15), value: hovering)
     }
 }

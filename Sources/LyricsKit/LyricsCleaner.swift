@@ -17,6 +17,8 @@ public struct CleaningReport: Sendable, Hashable {
     public var subLineWhole = 0
     /// Trailing `(…)` segments split off into the line's subLine.
     public var subLineTail = 0
+    /// Singer-label lines (`<name><:|：>`) removed for duet detection.
+    public var singerLabels = 0
     public var downgradedToLine = false
     public var examples: [String: [String]] = [:]
     /// Full removed/moved line text per rule (credits, title, sections,
@@ -43,6 +45,7 @@ public struct CleaningReport: Sendable, Hashable {
         if subLineWhole + subLineTail > 0 {
             parts.append("subline \(subLineWhole + subLineTail)")
         }
+        if singerLabels > 0 { parts.append("singerlabel \(singerLabels)") }
         if latinMerges > 0 { parts.append("merge \(latinMerges)") }
         if downgradedToLine { parts.append("→line-level") }
         return parts.joined(separator: " ")
@@ -217,6 +220,11 @@ public enum LyricsCleaner {
         //      `subLine`; a trailing `(…)` segment splits off the line's
         //      tail. Mid-line parentheses stay untouched.
         lines = extractSubLines(lines, report: &report)
+
+        // 7.6. Singer labels (P3c-3): whole-line `<name><:|：>` markers
+        //      are removed; when ≥2 distinct non-"everyone" labels
+        //      appear, following lines get `agent` (duet layout).
+        lines = extractSingerLabels(lines, report: &report)
 
         // 8. Sync level may only degrade.
         var syncLevel = doc.syncLevel

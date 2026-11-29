@@ -107,7 +107,7 @@ public struct LyricsPipeline: Sendable {
 
     /// Bumped when the cached-result shape or pipeline semantics change;
     /// LyricsStore rows with another version are misses.
-    public static let cacheVersion = 2
+    public static let cacheVersion = 3
 
     public func fetch(track: TrackRef) async -> PipelineResult {
         await fetch(track: track, onProvisional: nil)

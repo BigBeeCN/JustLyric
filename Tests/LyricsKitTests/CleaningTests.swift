@@ -463,3 +463,98 @@ struct SubLineExtractionTests {
         #expect(out.lines[1].isBackgroundVocal)
     }
 }
+
+// MARK: - Singer-label duet detection (P3c-3)
+
+struct SingerLabelTests {
+    /// Two distinct labels: first → primary, second → secondary; an
+    /// "everyone" label (Both) routes back to primary.
+    @Test func labelsAssignAgents() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 1000, "Dan Reynolds："),
+                 line(2000, 2000, "did all my dreams"),
+                 line(4000, 2000, "never mean one thing"),
+                 line(6000, 1000, "Aja Volkman："),
+                 line(7000, 2000, "does happiness lie"),
+                 line(9000, 1000, "Both："),
+                 line(10000, 2000, "we cry together")]),
+            track: nil)
+        #expect(rep.singerLabels == 3)
+        #expect(out.lines.count == 4)
+        #expect(out.lines[0].text == "did all my dreams")
+        #expect(out.lines[0].agent == .primary)
+        #expect(out.lines[1].agent == .primary)
+        #expect(out.lines[2].agent == .secondary)
+        #expect(out.lines[3].agent == .primary)   // Both ⇒ everyone
+    }
+
+    /// A combined label containing ≥2 earlier labels = everyone.
+    @Test func combinedLabelIsEveryone() {
+        let (out, _) = LyricsCleaner.clean(
+            doc([line(1000, 1000, "Dan："),
+                 line(2000, 1000, "verse one"),
+                 line(3000, 1000, "Aja："),
+                 line(4000, 1000, "verse two"),
+                 line(5000, 1000, "Dan/Aja："),
+                 line(6000, 1000, "together now")]),
+            track: nil)
+        #expect(out.lines[0].agent == .primary)
+        #expect(out.lines[1].agent == .secondary)
+        #expect(out.lines[2].agent == .primary)
+    }
+
+    /// Only one distinct non-everyone label: labels still removed,
+    /// agents stay nil (no duet layout).
+    @Test func singleLabelNoDuet() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(1000, 1000, "Lil skil："),
+                 line(2000, 1000, "first verse here"),
+                 line(3000, 1000, "second verse here")]),
+            track: nil)
+        #expect(rep.singerLabels == 1)
+        #expect(out.lines.count == 2)
+        #expect(out.lines[0].agent == nil)
+        #expect(out.lines[1].agent == nil)
+    }
+
+    /// Third and fourth distinct labels alternate by first appearance.
+    @Test func thirdLabelAlternates() {
+        let (out, _) = LyricsCleaner.clean(
+            doc([line(0, 500, "A："), line(500, 500, "line a"),
+                 line(1000, 500, "B："), line(1500, 500, "line b"),
+                 line(2000, 500, "C："), line(2500, 500, "line c"),
+                 line(3000, 500, "D："), line(3500, 500, "line d")]),
+            track: nil)
+        #expect(out.lines[0].agent == .primary)
+        #expect(out.lines[1].agent == .secondary)
+        #expect(out.lines[2].agent == .primary)
+        #expect(out.lines[3].agent == .secondary)
+    }
+
+    /// Negatives: label >40 chars is a lyric; text after the colon is
+    /// a lyric; a line without a colon is a lyric.
+    @Test func negatives() {
+        let long = String(repeating: "x", count: 41)
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(0, 500, "\(long)："),
+                 line(500, 500, "鼓起勇气：再来一次"),
+                 line(1000, 500, "plain lyric line")]),
+            track: nil)
+        #expect(rep.singerLabels == 0)
+        #expect(out.lines.count == 3)
+        #expect(out.lines.allSatisfy { $0.agent == nil })
+    }
+
+    /// Credit lines ending in a colon are already gone before this
+    /// stage — they must not count as singer labels.
+    @Test func creditColonLineNotLabel() {
+        let (out, rep) = LyricsCleaner.clean(
+            doc([line(0, 500, "作词：Fake Name"),
+                 line(500, 500, "real first line"),
+                 line(1500, 500, "another line")]),
+            track: nil)
+        #expect(rep.singerLabels == 0)
+        #expect(rep.creditLines == 1)
+        #expect(out.lines[0].agent == nil)
+    }
+}

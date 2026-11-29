@@ -51,6 +51,16 @@ public final class ScrollDriver {
     /// window's occlusion state so a closed window stops all per-frame
     /// work (the scene graph survives window close).
     public var live = true
+    /// False while the probed position hasn't advanced recently —
+    /// a paused/frozen clock means live rows render statically, so the
+    /// window produces zero per-frame commits while paused (P3c-3:
+    /// the .animation TimelineView otherwise commits at display rate
+    /// even with a frozen position).
+    public private(set) var positionAdvancing = true
+    private var lastPosSample = Double.nan
+    private var lastAdvance = Date.distantPast
+    /// How long position may freeze before live rows go static.
+    static let advancingWindowSec = 0.4
     public static let leadInMs: Double = 300
 
     /// Interleave gap rows before lines whose preceding silence is
@@ -146,6 +156,19 @@ public final class ScrollDriver {
 
     public func update(positionMs: Double, rows: [ScrollRow],
                        lines: [LyricLine]) {
+        // Position-advance tracking: a change of >1 ms counts as motion
+        // (seeks count too — a remount is correct there anyway).
+        if !positionMs.isEqual(to: lastPosSample) {
+            if abs(positionMs - lastPosSample) > 1 {
+                lastAdvance = Date()
+            }
+            lastPosSample = positionMs
+        }
+        let advancing = Date().timeIntervalSince(lastAdvance)
+            < Self.advancingWindowSec
+        if advancing != positionAdvancing {
+            positionAdvancing = advancing
+        }
         let pos = Int(positionMs.rounded())
         var newActive = LineLocator.index(at: pos, in: lines)
         // Past the doc end, keep the last line anchored instead of
