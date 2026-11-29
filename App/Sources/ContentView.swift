@@ -50,9 +50,9 @@ struct ContentView: View {
             }
             .lineLimit(1)
             HStack(spacing: 8) {
-                if case .loaded(let doc) = session.state,
-                   let src = session.chosenSource {
-                    Text("来源：\(src.displayName) · \(doc.syncLevel.display)")
+                sourceButton
+                if session.trackOffsetMs != 0 {
+                    Text("偏移 \(session.trackOffsetMs > 0 ? "+" : "")\(session.trackOffsetMs)ms")
                         .font(.caption).foregroundStyle(.tertiary)
                 }
                 ForEach(session.warnings, id: \.self) { w in
@@ -60,6 +60,40 @@ struct ContentView: View {
                 }
             }
             .lineLimit(1)
+        }
+    }
+
+    /// "来源：QQ 音乐 · 逐字 ▾" + 缓存/手动/provisional badges — opens the
+    /// source popover (also via ⌘L).
+    private var sourceButton: some View {
+        Button {
+            appState.showSourcePopover = true
+        } label: {
+            HStack(spacing: 4) {
+                if let src = session.chosenSource,
+                   case .loaded(let doc) = session.state {
+                    Text("来源：\(src.displayName) · \(doc.syncLevel.display)")
+                } else {
+                    Text("歌词来源")
+                }
+                if session.isProvisional {
+                    Text("provisional").foregroundStyle(.yellow)
+                }
+                if session.isCacheHit {
+                    Text("缓存").foregroundStyle(.blue)
+                }
+                if session.isManual {
+                    Text("手动").foregroundStyle(.orange)
+                }
+                Text("▾").foregroundStyle(.tertiary)
+            }
+            .font(.caption).foregroundStyle(.tertiary)
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: Binding(
+            get: { appState.showSourcePopover },
+            set: { appState.showSourcePopover = $0 })) {
+            SourcePopover(session: session)
         }
     }
 
@@ -106,7 +140,7 @@ struct ContentView: View {
 
     private func currentIndex(in doc: LyricsDocument) -> Int? {
         let posSec = service.clock.position(atHost: HostClock.now())
-            + service.diagnosticOffsetMs / 1000.0
+            + service.trackOffsetMs / 1000.0
         return LineLocator.index(at: Int((posSec * 1000).rounded()), in: doc.lines)
     }
 }

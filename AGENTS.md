@@ -32,6 +32,9 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - 时钟：单调时钟 + 锚点 (position, timestamp, rate)；渲染每帧读时钟；暂停/seek/切歌/倍速只重置锚点；
   用代次令牌防旧歌词覆盖新歌词。
 
+- 歌词缓存存的是**清洗后的文档**：改动解析/清洗/选源逻辑时必须递增 `LyricsPipeline.cacheVersion`，否则旧缓存继续生效。
+- 歌曲身份（缓存/手动校正/单曲偏移的键）= 规范化歌名 + 艺人集合，与播放器无关；时长只做 ±3.5s 校验。
+
 ## 4. 移植来源（只读，不要修改）
 
 - `~/Projects/Test/1`（LyricMac，XcodeGen+SwiftUI）：匹配启发式、艺人别名表、AM 页布局经验（`DEVELOPMENT.md §6`）。

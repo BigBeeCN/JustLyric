@@ -43,15 +43,16 @@ public final class NowPlayingService {
     public internal(set) var arbitrationMode: ArbitrationMode = .normal
     /// Bundle IDs with a running CoreAudio output (1 Hz probe).
     public private(set) var audioOutputting: Set<String> = []
-    /// Session-only position nudge from the HUD (±50 ms buttons).
-    public var diagnosticOffsetMs: Double = 0
+    /// Per-song lyric timing offset (ms) — persisted via track_offsets,
+    /// mirrored here by LyricsSession and applied to `position`.
+    public var trackOffsetMs: Double = 0
     /// Fired on every trackGeneration bump — the App wires lyrics fetch here
     /// so fetches are not view-driven (work with the window closed).
     public var onTrackChange: (@MainActor (TrackRef?, Int) -> Void)?
 
     public var position: Double {
         clock.position(atHost: HostClock.now())
-            + diagnosticOffsetMs / 1000
+            + trackOffsetMs / 1000
     }
 
     let bridge = AppleScriptBridge()

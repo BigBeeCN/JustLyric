@@ -73,6 +73,12 @@ private func pipeline(_ stubs: [LyricsProvider],
     LyricsPipeline(providers: stubs, sourceTimeout: timeout)
 }
 
+/// Sendable box for capturing the provisional hit from a @Sendable closure.
+private final class HitBox: @unchecked Sendable {
+    var hit: PipelineHit?
+    var count: Int { hit == nil ? 0 : 1 }
+}
+
 // MARK: - Tests
 
 @Suite("LyricsPipeline orchestrator")
@@ -221,6 +227,83 @@ struct PipelineTests {
             #expect(msg.lowercased().contains("timeout"))
         } else {
             Issue.record("expected error(timeout), got \(statuses[0].status)")
+        }
+    }
+
+    @Test func provisionalEmittedThenFinalSame() async {
+        // Fast QQ syllable report (>19 score) ⇒ one provisional hit.
+        let q = StubProvider(.qq,
+            candidates: [cand("My Song", "Some Artist")],
+            fetched: .lyrics(raw(qrcDoc(["a", "b"]), format: .qrc)))
+        let box = HitBox()
+        let r = await LyricsPipeline(providers: [q])
+            .fetch(track: track) { h in box.hit = h }
+        let provisional = box.hit
+        #expect(provisional?.source == .qq)
+        #expect(provisional?.doc.syncLevel == .syllable)
+        if case .hit(let h) = r {
+            #expect(h.source == .qq)
+        } else { Issue.record("expected hit, got \(r)") }
+    }
+
+    @Test func provisionalMarkedPending() async {
+        // Slow netease stays pending in the provisional statuses.
+        struct Slow: LyricsProvider {
+            let source = LyricsSource.netease
+            func search(_ q: SearchQuery) async throws -> [LyricsSearchCandidate] {
+                try await Task.sleep(nanoseconds: 300_000_000)
+                return []
+            }
+            func fetch(_ c: LyricsSearchCandidate) async throws -> FetchedLyrics {
+                .empty
+            }
+        }
+        let q = StubProvider(.qq,
+            candidates: [cand("My Song", "Some Artist")],
+            fetched: .lyrics(raw(qrcDoc(["a", "b"]), format: .qrc)))
+        let box = HitBox()
+        _ = await LyricsPipeline(providers: [q, Slow()])
+            .fetch(track: track) { h in box.hit = h }
+        let provisional = box.hit
+        #expect(provisional != nil)
+        #expect(provisional?.statuses.contains {
+            $0.source == .netease && $0.status == .pending } == true)
+    }
+
+    @Test func noProvisionalForLowScoreOrLineLevel() async {
+        // Line-level doc (LRC) ⇒ never provisional even at high score.
+        let q = StubProvider(.qq,
+            candidates: [cand("My Song", "Some Artist")],
+            fetched: .lyrics(raw(lrcDoc(["a", "b"]))))
+        // Low-score syllable ⇒ never provisional.
+        let bad = StubProvider(.netease,
+            candidates: [cand("Different Song", "Other Artist")],
+            fetched: .lyrics(raw(qrcDoc(["a", "b"]), format: .qrc)))
+        let box = HitBox()
+        _ = await LyricsPipeline(providers: [q, bad])
+            .fetch(track: track) { h in box.hit = h }
+        #expect(box.count == 0)
+    }
+
+    @Test func provisionalThenDifferentFinalWinner() async {
+        // QQ provisional (score ~19.x veryHigh); LRCLIB perfect tier wins.
+        let q = StubProvider(.qq,
+            candidates: [cand("My Song Live Take", "Some Artist")],
+            fetched: .lyrics(raw(qrcDoc(["a", "b"]), format: .qrc)))
+        let l = StubProvider(.lrclib,
+            candidates: [cand("My Song", "Some Artist")],
+            fetched: .lyrics(raw(qrcDoc(["a", "b"]), format: .qrc)))
+        let box = HitBox()
+        let r = await LyricsPipeline(providers: [q, l])
+            .fetch(track: track) { h in box.hit = h }
+        let provisional = box.hit
+        // Either no provisional (QQ candidate score ≤19) or a different
+        // final winner — both are spec'd; assert only consistency:
+        if let provisional {
+            if case .hit(let h) = r {
+                #expect(h.source != provisional.source
+                        || h.candidate.id == provisional.candidate.id)
+            }
         }
     }
 

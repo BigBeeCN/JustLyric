@@ -32,9 +32,13 @@ public struct LyricsService: Sendable {
     }
 
     /// Track path (app): video-title cleanup + query variants applied.
-    public func fetch(track: TrackRef) async -> LyricsFetchReport {
+    public func fetch(
+        track: TrackRef,
+        onProvisional: (@Sendable (PipelineHit) -> Void)? = nil
+    ) async -> LyricsFetchReport {
         let t0 = Date()
-        let result = await pipeline.fetch(track: track)
+        let result = await pipeline.fetch(
+            track: track, onProvisional: onProvisional)
         return LyricsFetchReport(
             result: result,
             elapsedMs: Int(Date().timeIntervalSince(t0) * 1000))

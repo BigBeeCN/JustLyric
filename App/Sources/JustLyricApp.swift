@@ -5,6 +5,8 @@ import NowPlaying
 @Observable
 final class AppState {
     var showHUD = true
+    /// Drives the "歌词来源" popover (header button or ⌘L).
+    var showSourcePopover = false
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -40,6 +42,11 @@ struct JustLyricApp: App {
             CommandGroup(after: .sidebar) {
                 Toggle("Debug HUD", isOn: $appState.showHUD)
                     .keyboardShortcut("d", modifiers: [.command, .shift])
+                Divider()
+                Button("歌词来源…") {
+                    appState.showSourcePopover = true
+                }
+                .keyboardShortcut("l", modifiers: .command)
             }
         }
     }
@@ -49,6 +56,7 @@ struct JustLyricApp: App {
         // even with the window closed or reopened.
         let service = service
         let session = session
+        session.service = service
         service.onTrackChange = { track, gen in
             session.trackChanged(track, serviceGeneration: gen)
         }

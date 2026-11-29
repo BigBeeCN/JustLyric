@@ -55,6 +55,7 @@ enum LyricsCommand {
             case .versionMismatch: return "versionMismatch"
             case .instrumental: return "instrumental"
             case .empty: return "empty"
+            case .pending: return "pending"
             case .error(let e): return "error(\(e))"
             }
         }

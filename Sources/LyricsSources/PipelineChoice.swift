@@ -136,6 +136,9 @@ extension LyricsPipeline {
                     format: "时长相差 %.1f s，可能不是同一版本", Double(d) / 1000.0))
             }
         }
+        if possiblyVideo {
+            warnings.append("视频音频可能与录音室版不同，时间轴仅供参考")
+        }
 
         // 6. Translation backfill by normalized-text equality only.
         var backfill: Backfill?
@@ -203,6 +206,7 @@ extension LyricsPipeline {
             case .truncated: return "\(r.source.rawValue): truncated"
             case .instrumental: return "\(r.source.rawValue): instrumental"
             case .empty: return "\(r.source.rawValue): empty"
+            case .pending: return "\(r.source.rawValue): pending"
             case .versionMismatch:
                 return "\(r.source.rawValue): version mismatch"
             case .available(let w):

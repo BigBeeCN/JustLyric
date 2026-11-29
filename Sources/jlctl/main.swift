@@ -2,6 +2,7 @@ import Foundation
 import LyricsKit
 import NowPlaying
 import LyricsSources
+import LyricsStore
 
 // jlctl — headless driver for the P1 thin path.
 //   jlctl now [--seconds N] [--adapter-dir DIR]
@@ -43,14 +44,25 @@ case "eval":
     let file = opt("file")
         ?? ProcessInfo.processInfo.environment["JL_EVAL_FILE"]
         ?? "Tests/Fixtures/eval/playlist.json"
-    await EvalCommand.run(file: file, jsonPath: opt("json"))
+    await EvalCommand.run(
+        file: file, jsonPath: opt("json"),
+        delayMs: Int(opt("delay-ms") ?? "500") ?? 500)
+
+case "cache":
+    await CacheCommand.run(args: args, dbPath: opt("db"))
+
+case "override":
+    await OverrideCommand.run(args: args, dbPath: opt("db"))
 
 default:
     print("""
     usage:
       jlctl now [--seconds N] [--adapter-dir DIR]   fused now-playing + clock
       jlctl lyrics --title T --artist A [--album X] [--duration-ms N] [--show-removed]
-      jlctl eval [file] [--json PATH]   multi-source eval over playlist.json
+      jlctl eval [file] [--json PATH] [--delay-ms N]   multi-source eval
+      jlctl cache stats|clear|show --title T --artist A [--db PATH]
+      jlctl override set --title T --artist A --source S --candidate-id ID
+      jlctl override clear --title T --artist A [--db PATH]
     """)
 }
 

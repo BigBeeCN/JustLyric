@@ -13,6 +13,7 @@ public enum SourceStatus: Sendable, Hashable {
     case instrumental
     case empty
     case error(String)
+    case pending                 // provisional hit: this source hasn't finished
 }
 
 public struct SourceReport: Sendable {
@@ -25,12 +26,16 @@ public struct SourceReport: Sendable {
     public var cleaning: CleaningReport?
     /// Median line-start delta vs the agreeing doc set (nil if unpaired).
     public var agreeDeltaMs: Int?
+    /// Every candidate this source returned, with its scored/rejected
+    /// outcome — feeds the source panel (manual override).
+    public var evaluated: [CandidateEvaluation]
 
     public init(source: LyricsSource, status: SourceStatus,
                 candidate: LyricsSearchCandidate? = nil,
                 score: Double? = nil, doc: LyricsDocument? = nil,
                 quality: Quality? = nil, cleaning: CleaningReport? = nil,
-                agreeDeltaMs: Int? = nil) {
+                agreeDeltaMs: Int? = nil,
+                evaluated: [CandidateEvaluation] = []) {
         self.source = source
         self.status = status
         self.candidate = candidate
@@ -39,10 +44,11 @@ public struct SourceReport: Sendable {
         self.quality = quality
         self.cleaning = cleaning
         self.agreeDeltaMs = agreeDeltaMs
+        self.evaluated = evaluated
     }
 }
 
-public struct Backfill: Sendable, Hashable {
+public struct Backfill: Sendable, Hashable, Codable {
     public var count: Int
     public var from: LyricsSource
     public init(count: Int, from: LyricsSource) {
@@ -60,6 +66,17 @@ public struct PipelineHit: Sendable {
     public var cleaning: CleaningReport?
     public var quality: Quality?
     public var backfill: Backfill?
+
+    public init(doc: LyricsDocument, source: LyricsSource,
+                candidate: LyricsSearchCandidate, score: Double,
+                statuses: [SourceReport], warnings: [String] = [],
+                cleaning: CleaningReport? = nil, quality: Quality? = nil,
+                backfill: Backfill? = nil) {
+        self.doc = doc; self.source = source; self.candidate = candidate
+        self.score = score; self.statuses = statuses
+        self.warnings = warnings; self.cleaning = cleaning
+        self.quality = quality; self.backfill = backfill
+    }
 }
 
 public enum PipelineResult: Sendable {
@@ -88,10 +105,25 @@ public struct LyricsPipeline: Sendable {
         [QQProvider(), NeteaseProvider(), KugouProvider(), LRCLIBProvider()]
     }
 
+    /// Bumped when the cached-result shape or pipeline semantics change;
+    /// LyricsStore rows with another version are misses.
+    public static let cacheVersion = 1
+
     public func fetch(track: TrackRef) async -> PipelineResult {
+        await fetch(track: track, onProvisional: nil)
+    }
+
+    /// Progressive delivery (P2c): `onProvisional` fires at most once, as
+    /// soon as a source yields a trustworthy word-level doc (syncLevel
+    /// .syllable, not suspectTruncated, score > 19 ⇒ tier ≥ veryHigh).
+    /// Not-yet-finished sources appear as `.pending` in its statuses.
+    public func fetch(
+        track: TrackRef,
+        onProvisional: (@Sendable (PipelineHit) -> Void)?) async -> PipelineResult {
         let built = SearchQueryBuilder.build(track: track)
         return await run(variants: built.variants, track: track,
-                         possiblyVideo: built.possiblyVideo)
+                         possiblyVideo: built.possiblyVideo,
+                         onProvisional: onProvisional)
     }
 
     /// Direct query (jlctl lyrics/eval) — skips the query builder.
@@ -104,9 +136,13 @@ public struct LyricsPipeline: Sendable {
                          possiblyVideo: possiblyVideo)
     }
 
-    private func run(variants: [TrackQuery], track: TrackRef,
-                     possiblyVideo: Bool) async -> PipelineResult {
+    private func run(
+        variants: [TrackQuery], track: TrackRef, possiblyVideo: Bool,
+        onProvisional: (@Sendable (PipelineHit) -> Void)? = nil
+    ) async -> PipelineResult {
         let timeout = sourceTimeout
+        let sources = providers.map(\.source)
+            .sorted { $0.priority < $1.priority }
         let reports = await withTaskGroup(of: SourceReport.self) { group in
             for p in providers {
                 group.addTask {
@@ -119,11 +155,38 @@ public struct LyricsPipeline: Sendable {
                 }
             }
             var out: [SourceReport] = []
-            for await r in group { out.append(r) }
+            var emitted = false
+            for await r in group {
+                out.append(r)
+                if !emitted, let onProvisional,
+                   Self.isProvisionalCandidate(r) {
+                    emitted = true
+                    var partial = out
+                    for s in sources where !out.contains(where: {
+                        $0.source == s }) {
+                        partial.append(SourceReport(
+                            source: s, status: .pending))
+                    }
+                    partial.sort { $0.source.priority < $1.source.priority }
+                    if case .hit(let h) = Self.choose(
+                        reports: partial, track: track,
+                        possiblyVideo: possiblyVideo) {
+                        onProvisional(h)
+                    }
+                }
+            }
             return out.sorted { $0.source.priority < $1.source.priority }
         }
         return Self.choose(reports: reports, track: track,
                            possiblyVideo: possiblyVideo)
+    }
+
+    /// A report worth showing early: word-level, trustworthy score, full.
+    static func isProvisionalCandidate(_ r: SourceReport) -> Bool {
+        guard r.doc?.syncLevel == .syllable,
+              r.quality?.suspectTruncated != true,
+              (r.score ?? 0) > 19 else { return false }
+        return true
     }
 
     /// Race an operation against a timeout — nil means timed out.
@@ -151,6 +214,7 @@ public struct LyricsPipeline: Sendable {
         var accepted: [(LyricsSearchCandidate, Double)] = []
         var rejectReason = ""
         var sawAny = false
+        var evaluated: [CandidateEvaluation] = []
         for q in variants.prefix(3) {
             let cands: [LyricsSearchCandidate]
             do {
@@ -162,6 +226,7 @@ public struct LyricsPipeline: Sendable {
             }
             if !cands.isEmpty { sawAny = true }
             let evals = CandidateSelector.evaluate(cands, for: q)
+            evaluated = evals
             accepted = evals.enumerated().compactMap { (i, e) in
                 guard case .scored(let s) = e.outcome else { return nil }
                 return (cands[i], s)
@@ -180,7 +245,8 @@ public struct LyricsPipeline: Sendable {
             return SourceReport(
                 source: provider.source,
                 status: .allRejected(
-                    rejectReason.isEmpty ? "score too low" : rejectReason))
+                    rejectReason.isEmpty ? "score too low" : rejectReason),
+                evaluated: evaluated)
         }
 
         // Fetch the top accepted candidate; on .empty/failure try the next
@@ -198,7 +264,8 @@ public struct LyricsPipeline: Sendable {
             case .instrumental:
                 return SourceReport(source: provider.source,
                                     status: .instrumental,
-                                    candidate: cand, score: score)
+                                    candidate: cand, score: score,
+                                    evaluated: evaluated)
             case .empty:
                 continue
             case .lyrics(let raw):
@@ -211,14 +278,17 @@ public struct LyricsPipeline: Sendable {
                                     status: .available(""),
                                     candidate: cand, score: score,
                                     doc: doc, quality: quality,
-                                    cleaning: cleaning)
+                                    cleaning: cleaning,
+                                    evaluated: evaluated)
             }
         }
         if let lastErr {
             return SourceReport(source: provider.source,
-                                status: .error(lastErr))
+                                status: .error(lastErr),
+                                evaluated: evaluated)
         }
-        return SourceReport(source: provider.source, status: .empty)
+        return SourceReport(source: provider.source, status: .empty,
+                            evaluated: evaluated)
     }
 
     static func shortErr(_ e: Error) -> String {

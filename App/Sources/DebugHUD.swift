@@ -41,15 +41,16 @@ struct DebugHUD: View {
                 row("fetch", session.fetchMs.map { "\($0) ms" } ?? "—")
                 row("cleaning", session.cleaning?.summary ?? "—")
                 row("quality", qualityText)
-                row("offset", "\(Int(service.diagnosticOffsetMs)) ms")
+                row("offset", "\(session.trackOffsetMs) ms"
+                    + (session.trackOffsetMs != 0 ? " (saved)" : ""))
 
                 HStack(spacing: 8) {
-                    Button("−50ms") { service.diagnosticOffsetMs -= 50 }
+                    Button("−50ms") { session.bumpOffset(-50) }
                         .buttonStyle(.bordered).controlSize(.mini)
-                    Button("+50ms") { service.diagnosticOffsetMs += 50 }
+                    Button("+50ms") { session.bumpOffset(50) }
                         .buttonStyle(.bordered).controlSize(.mini)
-                    if service.diagnosticOffsetMs != 0 {
-                        Button("reset") { service.diagnosticOffsetMs = 0 }
+                    if session.trackOffsetMs != 0 {
+                        Button("reset") { session.resetOffset() }
                             .buttonStyle(.bordered).controlSize(.mini)
                     }
                 }
@@ -86,7 +87,12 @@ struct DebugHUD: View {
         switch session.state {
         case .idle: return "idle"
         case .loading: return "loading"
-        case .loaded(let d): return "loaded \(d.syncLevel.rawValue) \(d.lines.count)L"
+        case .loaded(let d):
+            var s = "loaded \(d.syncLevel.rawValue) \(d.lines.count)L"
+            if session.isProvisional { s += " [provisional]" }
+            if session.isCacheHit { s += " [缓存]" }
+            if session.isManual { s += " [手动]" }
+            return s
         case .instrumental: return "instrumental 纯音乐"
         case .noResult(let r): return "noResult: \(r.first ?? "")"
         case .failed(let e): return "failed: \(e)"

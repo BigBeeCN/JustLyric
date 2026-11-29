@@ -43,6 +43,8 @@ targets:
       - package: JustLyricPackage
         product: LyricsSources
       - package: JustLyricPackage
+        product: LyricsStore
+      - package: JustLyricPackage
         product: LyricsKit
     postCompileScripts:
       - name: Copy MediaRemoteAdapter

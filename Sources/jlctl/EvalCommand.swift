@@ -40,7 +40,8 @@ enum EvalCommand {
         var elapsedMs: Int
     }
 
-    static func run(file: String, jsonPath: String?) async {
+    static func run(file: String, jsonPath: String?,
+                    delayMs: Int = 500) async {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: file)),
               let list = try? JSONDecoder().decode(Playlist.self, from: data)
         else {
@@ -50,7 +51,12 @@ enum EvalCommand {
         let service = LyricsService()
         var results: [TrackResult] = []
 
+        var first = true
         for t in list.tracks {
+            if !first, delayMs > 0 {
+                try? await Task.sleep(for: .milliseconds(delayMs))
+            }
+            first = false
             // No player ⇒ model a trusted music player (Spotify); browser
             // bundles get video cleanup + possiblyVideo.
             let track = TrackRef(
@@ -143,6 +149,7 @@ enum EvalCommand {
             s = (r.doc.map { shortSync($0.syncLevel) } ?? "ok") + "*"
         case .instrumental: s = "instr"
         case .empty: s = "empty"
+        case .pending: s = "…"
         case .error: s = "err"
         }
         return "\(r.source.tag):\(s)"

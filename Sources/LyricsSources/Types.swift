@@ -27,7 +27,7 @@ public struct TrackQuery: Sendable, Hashable {
     public var artistString: String { artists.joined(separator: ", ") }
 }
 
-public struct LyricsSearchCandidate: Sendable, Hashable {
+public struct LyricsSearchCandidate: Sendable, Hashable, Codable {
     public var id: String
     public var title: String
     public var artists: [String]
@@ -50,7 +50,7 @@ public struct LyricsSearchCandidate: Sendable, Hashable {
 public typealias SearchQuery = TrackQuery
 
 /// The four lyric sources — enum order IS the tie-break priority.
-public enum LyricsSource: String, Sendable, Hashable, CaseIterable {
+public enum LyricsSource: String, Sendable, Hashable, Codable, CaseIterable {
     case qq, netease, kugou, lrclib
 
     public var displayName: String {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// One sung unit (word / CJK char / romanized chunk) with absolute timing.
-public struct Syllable: Sendable, Hashable {
+public struct Syllable: Sendable, Hashable, Codable {
     public var text: String
     public var startMs: Int
     public var durationMs: Int
@@ -15,7 +15,7 @@ public struct Syllable: Sendable, Hashable {
     public var endMs: Int { startMs + durationMs }
 }
 
-public struct LyricLine: Sendable, Hashable {
+public struct LyricLine: Sendable, Hashable, Codable {
     public var startMs: Int
     public var durationMs: Int
     public var text: String
@@ -36,11 +36,11 @@ public struct LyricLine: Sendable, Hashable {
     public var endMs: Int { startMs + durationMs }
 }
 
-public enum SyncLevel: String, Sendable, Hashable {
+public enum SyncLevel: String, Sendable, Hashable, Codable {
     case syllable, line, plain
 }
 
-public struct LyricsDocument: Sendable, Hashable {
+public struct LyricsDocument: Sendable, Hashable, Codable {
     public var lines: [LyricLine]
     public var syncLevel: SyncLevel
     /// Credit/title lines removed from the body (YRC JSON headers, cleaner
