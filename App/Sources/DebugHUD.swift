@@ -13,7 +13,9 @@ struct DebugHUD: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 3) {
                 row("player", service.track?.playerBundleID ?? "—")
+                row("mode", service.arbitrationMode.label)
                 row("source", service.positionSource.rawValue)
+                row("audio out", audioText)
                 row("position", posString)
                 row("playing/rate", "\(service.playing) / \(service.clock.rate)")
                 row("sample err", fmt(service.diagnostics.lastSampleErrorMs))
@@ -50,6 +52,19 @@ struct DebugHUD: View {
         .font(.system(size: 10, design: .monospaced))
         .frame(width: 320)
         .background(Color(white: 0.1))
+    }
+
+    private var audioText: String {
+        let b = service.audioOutputting
+        guard !b.isEmpty else { return "—" }
+        return b.map { Self.shortBundle($0) }.sorted().joined(separator: " ")
+    }
+
+    /// "com.google.Chrome.helper" → "google.Chrome.helper"
+    static func shortBundle(_ b: String) -> String {
+        let parts = b.split(separator: ".")
+        guard parts.count > 1 else { return b }
+        return parts.dropFirst().joined(separator: ".")
     }
 
     private var posString: String {

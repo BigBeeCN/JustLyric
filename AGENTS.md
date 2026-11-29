@@ -79,3 +79,6 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - `DispatchSource` 信号源必须持有引用：局部变量一出作用域即释放=取消，SIGINT 处理器永远不触发。
 - 子进程退出不自动级联：适配器 perl/osascript 助手需要 `SIGTERM→等待→SIGKILL` 的同步 terminate，
   在 `applicationWillTerminate` / 信号处理器里同步调用，否则 App/CLI 退出后留孤儿进程。
+- **Spotify Connect 陷阱**：网页播放器接管后桌面客户端会冒充 MR now-playing 并谎报 AS `playing`
+  （镜像位置落后 0.4–1.1s）；必须用 CoreAudio `kAudioProcessPropertyIsRunningOutput` 仲裁真实发声方，
+  远端用 `get --bundle-id` 维持自己的锚点。

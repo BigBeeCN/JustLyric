@@ -27,16 +27,10 @@ public struct TrackRef: Sendable, Hashable {
     }
 
     /// bundle + normalized title + artist — durationless identity.
+    /// Normalization is TextNormalize (fold/suffix-strip/punct-drop), so
+    /// "Symphony (feat. Zara Larsson)" and "Symphony" share a key.
     public var looseKey: String {
-        [playerBundleID, Self.normalize(title), Self.normalize(artist)]
-            .joined(separator: "|")
-    }
-
-    static func normalize(_ s: String) -> String {
-        s.lowercased()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .components(separatedBy: .whitespacesAndNewlines)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+        [playerBundleID, TextNormalize.title(title),
+         TextNormalize.artist(artist)].joined(separator: "|")
     }
 }

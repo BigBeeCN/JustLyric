@@ -130,6 +130,68 @@ struct TrackRefTests {
     }
 }
 
+struct SameSongTests {
+    private func ref(bundle: String = "com.spotify.client",
+                     title: String, artist: String,
+                     durationMs: Int? = nil) -> TrackRef {
+        TrackRef(playerBundleID: bundle, title: title,
+                 artist: artist, durationMs: durationMs)
+    }
+
+    @Test func artistSubsetIsSameSong() {
+        // AS reports the primary artist only; MR carries the full line.
+        #expect(NowPlayingService.sameSong(
+            ref(title: "Wolves", artist: "Selena Gomez", durationMs: 197_000),
+            ref(title: "Wolves", artist: "Selena Gomez, Marshmello",
+                durationMs: 197_000)))
+    }
+
+    @Test func featSuffixTitleIsSameSong() {
+        #expect(NowPlayingService.sameSong(
+            ref(title: "Symphony (feat. Zara Larsson)", artist: "Clean Bandit"),
+            ref(title: "Symphony", artist: "Clean Bandit")))
+    }
+
+    @Test func durationDeltaMakesDifferent() {
+        #expect(!NowPlayingService.sameSong(
+            ref(title: "Song", artist: "A", durationMs: 200_000),
+            ref(title: "Song", artist: "A", durationMs: 205_000)))
+    }
+
+    @Test func differentTitleIsDifferent() {
+        #expect(!NowPlayingService.sameSong(
+            ref(title: "Wolves", artist: "Selena Gomez"),
+            ref(title: "Bad Liar", artist: "Selena Gomez")))
+    }
+
+    @Test func disjointArtistsAreDifferent() {
+        #expect(!NowPlayingService.sameSong(
+            ref(title: "Song", artist: "A"),
+            ref(title: "Song", artist: "B")))
+    }
+
+    @MainActor @Test func playerSwitchSameSongNoGenerationBump() {
+        // Chrome web player ↔ Spotify desktop must not refetch lyrics.
+        let svc = NowPlayingService(adapterPaths: nil)
+        svc.updateTrack(bundleID: "com.google.Chrome", title: "Wolves",
+                        artist: "Selena Gomez, Marshmello",
+                        album: nil, durationMs: 197_000)
+        #expect(svc.trackGeneration == 1)
+        svc.updateTrack(bundleID: "com.spotify.client", title: "Wolves",
+                        artist: "Selena Gomez",
+                        album: nil, durationMs: 197_000)
+        #expect(svc.trackGeneration == 1)
+        #expect(svc.track?.playerBundleID == "com.spotify.client")
+        // The longer artist list wins.
+        #expect(svc.track?.artist == "Selena Gomez, Marshmello")
+        // A real track change still bumps.
+        svc.updateTrack(bundleID: "com.spotify.client", title: "Bad Liar",
+                        artist: "Selena Gomez",
+                        album: nil, durationMs: 214_000)
+        #expect(svc.trackGeneration == 2)
+    }
+}
+
 struct ArtistMergeTests {
     @Test func unionPicksUpFeaturedArtists() {
         // nuts: AS reports only the primary artist; MR carries the full line.

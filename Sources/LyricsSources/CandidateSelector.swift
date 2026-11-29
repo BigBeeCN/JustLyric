@@ -30,63 +30,18 @@ public enum CandidateSelector {
     ]
     static let versionWordsCJK = ["伴奏", "降调", "升调", "翻唱", "纯音乐"]
 
-    // MARK: - Normalization
+    // MARK: - Normalization (LyricsKit.TextNormalize — shared with TrackRef)
 
-    /// lowercase → width-fold → Hant→Hans.
-    static func fold(_ s: String) -> String {
-        var t = s.lowercased()
-        t = t.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? t
-        t = t.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? t
-        return t
-    }
-
-    /// Drop trailing `(…)`, `（…）`, `[…]`, `【…】` and version-ish `- suffix`.
-    static func stripSuffixes(_ s: String) -> String {
-        var t = s
-        let paren = try! NSRegularExpression(
-            pattern: "\\s*[\\(\\[（【][^\\)\\]）】]*[\\)\\]）】]\\s*$")
-        while let m = paren.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
-              let r = Range(m.range, in: t), r.lowerBound > t.startIndex || m.range.length < t.count {
-            t = String(t[..<r.lowerBound])
-        }
-        let dash = try! NSRegularExpression(
-            pattern: "\\s*-\\s*.*(remaster|version|edit|mix|live|cover|single|mono|acoustic|demo|deluxe|sped up|slowed).*$",
-            options: [.caseInsensitive])
-        if let m = dash.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)),
-           let r = Range(m.range, in: t) {
-            t = String(t[..<r.lowerBound])
-        }
-        return t
-    }
+    static func fold(_ s: String) -> String { TextNormalize.fold(s) }
 
     /// Fully normalized title: fold → strip suffixes → drop punctuation/space.
     public static func normalizeTitle(_ s: String) -> String {
-        fold(stripSuffixes(s))
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .joined()
+        TextNormalize.title(s)
     }
 
-    static func normalizeArtist(_ s: String) -> String {
-        fold(s).components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
-    }
-
-    /// Split artists on `,` `&` `/` `、` ` feat.` ` ft.` ` x `, normalized set.
+    /// Split artists on `,` `&` `/` `、` `;` ` feat.` ` ft.` ` x `, normalized set.
     public static func artistSet(_ artists: [String]) -> Set<String> {
-        let featSplit = try! NSRegularExpression(
-            pattern: "\\s+(?:feat\\.?|ft\\.?|x)\\s+")
-        var out = Set<String>()
-        for a in artists {
-            for part in fold(a).components(separatedBy: .init(charactersIn: ",&/、")) {
-                let split = featSplit.stringByReplacingMatches(
-                    in: part, range: NSRange(part.startIndex..., in: part),
-                    withTemplate: "|")
-                for s in split.components(separatedBy: "|") {
-                    let n = s.components(separatedBy: CharacterSet.alphanumerics.inverted).joined()
-                    if !n.isEmpty { out.insert(n) }
-                }
-            }
-        }
-        return out
+        TextNormalize.artistSet(artists)
     }
 
     /// Version words present in a title (checked before suffix stripping).

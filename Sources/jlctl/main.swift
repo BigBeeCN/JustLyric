@@ -68,25 +68,28 @@ enum NowCommand {
 
         var lastGen = -1
         var lastPrintedSource = ""
+        var lastPrintedMode = ""
         let df = DateFormatter()
         df.dateFormat = "HH:mm:ss.SSS"
         let t0 = HostClock.now()
 
         while HostClock.now() - t0 < Double(seconds) {
             let snap = await MainActor.run { ServiceSnapshot(service) }
-            if snap.generation != lastGen || snap.source != lastPrintedSource {
+            if snap.generation != lastGen || snap.source != lastPrintedSource
+                || snap.mode != lastPrintedMode {
                 print(String(
-                    format: ">>> gen=%d source=%@ track=%@ — %@ | asArtist=%@ mrArtist=%@",
-                    snap.generation, snap.source, snap.title, snap.artist,
-                    snap.asArtist, snap.mrArtist))
+                    format: ">>> gen=%d source=%@ mode=%@ track=%@ — %@ | asArtist=%@ mrArtist=%@",
+                    snap.generation, snap.source, snap.mode, snap.title,
+                    snap.artist, snap.asArtist, snap.mrArtist))
                 lastGen = snap.generation
                 lastPrintedSource = snap.source
+                lastPrintedMode = snap.mode
             }
             print(String(
-                format: "[%@] src=%@ playing=%@ pos=%8.3f err=%@ aeRTT=%@ rtt=%@ bias=%@ mr=%@",
-                df.string(from: Date()), snap.source, String(snap.playing),
-                snap.position, snap.err, snap.aeRTT, snap.rtt, snap.bias,
-                snap.health))
+                format: "[%@] src=%@ mode=%@ playing=%@ pos=%8.3f err=%@ aeRTT=%@ rtt=%@ bias=%@ mr=%@ audio={%@}",
+                df.string(from: Date()), snap.source, snap.mode,
+                String(snap.playing), snap.position, snap.err, snap.aeRTT,
+                snap.rtt, snap.bias, snap.health, snap.audio))
             try? await Task.sleep(for: .milliseconds(250))
         }
         withExtendedLifetime(signalSources) {}
@@ -98,6 +101,8 @@ enum NowCommand {
 private struct ServiceSnapshot {
     var generation: Int
     var source: String
+    var mode: String
+    var audio: String
     var title: String
     var artist: String
     var asArtist: String
@@ -113,6 +118,10 @@ private struct ServiceSnapshot {
     init(_ s: NowPlayingService) {
         generation = s.trackGeneration
         source = s.positionSource.rawValue
+        mode = s.arbitrationMode.label
+        audio = s.audioOutputting
+            .map { b in b.split(separator: ".").dropFirst().joined(separator: ".") }
+            .sorted().joined(separator: " ")
         title = s.track?.title ?? "-"
         artist = s.track?.artist ?? "-"
         asArtist = s.diagnostics.lastASArtist ?? "-"
