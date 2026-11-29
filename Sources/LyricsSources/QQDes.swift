@@ -332,19 +332,21 @@ enum QQQrcDecrypter {
         var content = String(decoding: unzipped, as: UTF8.self)
         if content.hasPrefix("\u{feff}") { content = String(content.dropFirst()) }
 
-        // Inner XML wrapper: <lyric … LyricContent="…"/>
-        if content.contains("<?xml"),
-           let regex = try? NSRegularExpression(pattern: "LyricContent=\"([^\"]+)\""),
-           let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-           let range = Range(match.range(at: 1), in: content) {
-            var inner = String(content[range])
-            inner = inner
-                .replacingOccurrences(of: "&apos;", with: "'")
-                .replacingOccurrences(of: "&quot;", with: "\"")
-                .replacingOccurrences(of: "&#10;", with: "\n")
-                .replacingOccurrences(of: "&amp;", with: "&")
-            return inner
-        }
-        return content
+        return unwrapLyricXML(content)
+    }
+
+    /// Inner XML wrapper: `<Lyric_1 … LyricContent="…"/>`. QQ does NOT escape
+    /// `"` inside the attribute (e.g. `Jason "DaHeala" Quenneville` in After
+    /// Hours), so the value runs to the LAST `"/>`, not the first quote.
+    static func unwrapLyricXML(_ content: String) -> String {
+        guard content.contains("<?xml"),
+              let open = content.range(of: "LyricContent=\""),
+              let close = content.range(of: "\"/>", options: .backwards),
+              close.lowerBound >= open.upperBound else { return content }
+        return String(content[open.upperBound..<close.lowerBound])
+            .replacingOccurrences(of: "&apos;", with: "'")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#10;", with: "\n")
+            .replacingOccurrences(of: "&amp;", with: "&")
     }
 }

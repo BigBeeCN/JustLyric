@@ -69,6 +69,7 @@ xcodegen generate && xcodebuild -project JustLyric.xcodeproj -scheme JustLyric -
 - 不同源同一首歌行起点差 0–470ms，没有天然准的源；按源/按曲偏移都要能存。
 - “全部 LRCLIB 兜底”不算通过：逐字命中率是第一指标（尝试 2 的假验收教训）。
 - 调用头文件里没有的 API 前先查文档（曾虚构 `CAGradientLayer.ditheringAmount`）；CA 渐变 `locations` 必须单调递增。
+- QQ 解密后的内层 XML **不转义** `LyricContent` 里的双引号（After Hours 作词行 `Jason "DaHeala"`），取值要截到最后一个 `"/>`；按第一个引号截断会只剩两行（尝试 1/2 都有此 bug）。
 - QQ QRC 用的是**非标准 DES 变体**（含 `0xfffffff0` 掩码），CommonCrypto 3DES 解不出来；网易 eapi 为大写 hex；
   酷狗 KRC 词元组是 3 段 `<rel,dur,0>`。
 - Spotify OAuth 回调必须用 `127.0.0.1`，`localhost` 自 2025-04 起不被接受。
