@@ -228,6 +228,11 @@ final class LyricsSession {
                 // The picked source shows as chosen so the popover and
                 // HUD can display it even without a fresh pipeline run.
                 var st = statuses
+                // Exactly one source may read "chosen".
+                for j in st.indices where st[j].source != source
+                    && st[j].status == .chosen {
+                    st[j].status = .available("manual pick: \(source.displayName)")
+                }
                 if let i = st.firstIndex(where: { $0.source == source }) {
                     st[i].status = .chosen
                     st[i].candidate = cand
